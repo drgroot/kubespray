@@ -1,6 +1,9 @@
 domains:
   external: example.com
 
+storage:
+  nobackup: thorin-nobackup
+
 crossplane:
   enabled: true
   iac:
@@ -21,6 +24,12 @@ crossplane:
 
 litellm:
   image: ghcr.io/berriai/litellm:v1.111.0
+
+  chatgpt:
+    authPersistence:
+      # Place auth.json on the PVC before configuring a chatgpt/ model.
+      enabled: true
+
   omlx:
     apiBase: http://192.168.1.50:8000/v1
     models:

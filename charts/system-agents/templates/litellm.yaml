@@ -1,6 +1,7 @@
 {{- $host := printf "litellm.%s" .Values.domains.external -}}
 {{- $baseURL := printf "https://%s" $host -}}
 {{- $issuer := printf "https://auth.%s" .Values.domains.external -}}
+{{- $chatGPTAuth := .Values.litellm.chatgpt.authPersistence -}}
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -117,6 +118,20 @@ data:
       ui_access_mode: admin_only
       disable_env_credential_login: true
       disable_password_login_when_sso_enabled: true
+{{- if $chatGPTAuth.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: litellm-chatgpt-tokens
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ .Values.storage.nobackup | quote }}
+  resources:
+    requests:
+      storage: 1Mi
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -127,6 +142,10 @@ metadata:
     secret.reloader.stakater.com/reload: litellm-secrets,litellm-master-key
 spec:
   replicas: 1
+  {{- if $chatGPTAuth.enabled }}
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: litellm
@@ -136,6 +155,10 @@ spec:
         app.kubernetes.io/name: litellm
     spec:
       automountServiceAccountToken: false
+      {{- if $chatGPTAuth.enabled }}
+      securityContext:
+        fsGroup: 65532
+      {{- end }}
       containers:
         - name: litellm
           image: {{ .Values.litellm.image | quote }}
@@ -149,6 +172,10 @@ spec:
             - secretRef:
                 name: litellm-master-key
           env:
+            {{- if $chatGPTAuth.enabled }}
+            - name: CHATGPT_TOKEN_DIR
+              value: /tokens/chatgpt
+            {{- end }}
             - name: PROXY_BASE_URL
               value: {{ $baseURL | quote }}
             - name: GENERIC_CLIENT_ID
@@ -198,10 +225,19 @@ spec:
             - name: config
               mountPath: /etc/litellm
               readOnly: true
+            {{- if $chatGPTAuth.enabled }}
+            - name: chatgpt-tokens
+              mountPath: /tokens/chatgpt
+            {{- end }}
       volumes:
         - name: config
           configMap:
             name: litellm-config
+        {{- if $chatGPTAuth.enabled }}
+        - name: chatgpt-tokens
+          persistentVolumeClaim:
+            claimName: litellm-chatgpt-tokens
+        {{- end }}
 ---
 apiVersion: v1
 kind: Service
