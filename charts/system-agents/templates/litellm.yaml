@@ -102,6 +102,7 @@ data:
           model: {{ printf "openai/%s" .upstream | quote }}
           api_base: {{ $.Values.litellm.omlx.apiBase | quote }}
           api_key: os.environ/OMLX_API_KEY
+          order: 1
           {{- with .allowedOpenAIParams }}
           allowed_openai_params: {{ . | toJson }}
           {{- end }}
@@ -113,6 +114,18 @@ data:
           {{- with .maxOutputTokens }}
           max_output_tokens: {{ . }}
           {{- end }}
+      {{- end }}
+      {{- if $chatGPTAuth.enabled }}
+      {{- range $model := .Values.litellm.chatgpt.models }}
+      {{- range $name := list (printf "codex-%s" $model) $model }}
+      - model_name: {{ $name | quote }}
+        litellm_params:
+          model: {{ printf "chatgpt/%s" $model | quote }}
+          order: 2
+        model_info:
+          mode: responses
+      {{- end }}
+      {{- end }}
       {{- end }}
     general_settings:
       ui_access_mode: admin_only
