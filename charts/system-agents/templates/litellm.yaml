@@ -106,6 +106,12 @@ data:
           {{- end }}
         model_info:
           mode: {{ .mode | quote }}
+          {{- with .maxInputTokens }}
+          max_input_tokens: {{ . }}
+          {{- end }}
+          {{- with .maxOutputTokens }}
+          max_output_tokens: {{ . }}
+          {{- end }}
       {{- end }}
     general_settings:
       ui_access_mode: admin_only
