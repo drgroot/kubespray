@@ -27,14 +27,20 @@ litellm:
       - name: qwen3.8-27b
         upstream: Qwen3.8-27B
         mode: chat
+        maxInputTokens: 262144
+        maxOutputTokens: 32768
       - name: gpt-6-luna
         upstream: Qwen3.8-27B
         mode: chat
+        maxInputTokens: 262144
+        maxOutputTokens: 32768
       - name: openjev-4b
         upstream: APUS-OpenJev-v1-4B-MLX-8bit
         mode: decisions
+        maxInputTokens: 262144
       - name: qwen-embedding-4b
         upstream: Qwen3-Embedding-4B
         mode: embedding
+        maxInputTokens: 40960
         allowedOpenAIParams:
           - dimensions
