@@ -3,8 +3,9 @@ variable "name" {
 }
 
 resource "minio_s3_bucket" "datalake" {
-  bucket = var.name
-  acl    = "private"
+  bucket        = var.name
+  acl           = "private"
+  force_destroy = true
 }
 
 resource "minio_iam_user" "datalake" {

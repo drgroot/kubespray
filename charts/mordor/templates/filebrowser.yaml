@@ -90,19 +90,8 @@ spec:
                 scopes: "openid profile email groups"
                 userIdentifier: "preferred_username"
                 adminGroup: "media-admin"
-          integrations:
-            office:
-              url: "https://onlyoffice.yusufali.ca"
-              internalUrl: "http://onlyoffice:80"
-              secret: {{ "{{" }} .onlyofficeSecret | toJson {{ "}}" }}
-              viewOnly: false
-        onlyoffice-jwt-secret: '{{ "{{" }} .onlyofficeSecret {{ "}}" }}'
   data:
     - secretKey: clientSecret
       remoteRef:
         key: dynamic/authelia-client-creds
         property: client-secret-filebrowse
-    - secretKey: onlyofficeSecret
-      remoteRef:
-        key: vendor/authelia
-        property: onlyoffice-jwt-secret-filebrowse
