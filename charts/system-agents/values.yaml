@@ -14,7 +14,7 @@ librechat:
     database: librechat-vectordb
     image: pgvector/pgvector:pg16
   redis:
-    image: redis:8.10
+    image: redis:8.12
     size: 1Gi
     memoryMi: 256
   chatModels:
