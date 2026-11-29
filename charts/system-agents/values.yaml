@@ -20,6 +20,14 @@ librechat:
   chatModels:
     - gpt-6-luna
     - codex-gpt-6-luna
+  tokenRates:
+    # Keep LibreChat's Luna rates when overriding its context window.
+    gpt-6-luna:
+      prompt: 0.1
+      completion: 0.5
+      cacheRead: 0.01
+      cacheWrite: 0.125
+      cacheWrite1h: 0.2
   embeddingModel: qwen-embedding-4b
 
 crossplane:
@@ -61,6 +69,8 @@ litellm:
   chatgpt:
     authPersistence:
       enabled: true
+    maxInputTokens:
+      gpt-6-luna: 922000
     models:
       - gpt-6.2-sol
       - gpt-6.2-astra

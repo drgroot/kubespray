@@ -1,6 +1,27 @@
 {{- $host := printf "chat.%s" .Values.domains.external -}}
 {{- $url := printf "https://%s" $host -}}
 {{- $dbCredentials := printf "%s-credentials" .Values.librechat.postgres.name -}}
+{{- $inputLimits := dict -}}
+{{- if .Values.litellm.chatgpt.authPersistence.enabled -}}
+  {{- range $model, $limit := .Values.litellm.chatgpt.maxInputTokens -}}
+    {{- $_ := set $inputLimits $model $limit -}}
+    {{- $_ := set $inputLimits (printf "codex-%s" $model) $limit -}}
+  {{- end -}}
+{{- end -}}
+{{- /* LiteLLM routes shared aliases to oMLX first. */ -}}
+{{- range $model := .Values.litellm.omlx.models -}}
+  {{- if $model.maxInputTokens -}}
+    {{- $_ := set $inputLimits $model.name $model.maxInputTokens -}}
+  {{- end -}}
+{{- end -}}
+{{- $tokenConfig := dict -}}
+{{- range $model := .Values.librechat.chatModels -}}
+  {{- $rates := index $.Values.librechat.tokenRates (trimPrefix "codex-" $model) -}}
+  {{- $context := index $inputLimits $model -}}
+  {{- if and $rates $context -}}
+    {{- $_ := set $tokenConfig $model (merge (dict "context" $context) $rates) -}}
+  {{- end -}}
+{{- end -}}
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -115,6 +136,9 @@ spec:
                   models:
                     default: {{ .Values.librechat.chatModels | toJson }}
                     fetch: false
+                  {{- with $tokenConfig }}
+                  tokenConfig: {{ . | toJson }}
+                  {{- end }}
                   titleConvo: true
         mongodb:
           enabled: true
