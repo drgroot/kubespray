@@ -10,7 +10,7 @@ domains:
   external: exampe.com
 
 mcpGateway:
-  image: dockerhub.yusufali.ca/yusufali/mcp-gateway:v2
+  image: dockerhub.yusufali.ca/yusufali/mcp-gateway
   env:
     GITEA_URL: http://gitea-http.kube-platform.svc.cluster.local:3000
     PROMETHEUS_URL: http://thanos-query.system-monitoring.svc:9090
