@@ -1,0 +1,182 @@
+{{- $host := printf "librechat.%s" .Values.domains.external -}}
+{{- $url := printf "https://%s" $host -}}
+{{- $dbCredentials := printf "%s-credentials" .Values.librechat.postgres.name -}}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: librechat
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: {{ .Values.project }}
+  destination:
+    namespace: {{ .Release.Namespace }}
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+  source:
+    repoURL: oci://ghcr.io/librechat-ai/librechat-chart/librechat
+    path: .
+    targetRevision: {{ .Values.librechat.chartVersion | quote }}
+    helm:
+      releaseName: librechat
+      values: |
+        fullnameOverride: librechat
+        global:
+          librechat:
+            existingSecretName: librechat-credentials-env
+            env:
+              - name: OPENID_CLIENT_SECRET
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: OPENID_CLIENT_SECRET
+              - name: LITELLM_API_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: LITELLM_API_KEY
+              - name: LITELLM_URL
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: LITELLM_URL
+              - name: MONGODB_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-storage-credentials
+                    key: mongodb-passwords
+              - name: MONGO_URI
+                value: mongodb://librechat:$(MONGODB_PASSWORD)@librechat-mongodb:27017/LibreChat
+              - name: REDIS_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-storage-credentials
+                    key: redis-password
+              - name: REDIS_URI
+                value: redis://default:$(REDIS_PASSWORD)@librechat-redis:6379/0
+        enableServiceLinks: false
+        serviceAccount:
+          automount: false
+        updateStrategy:
+          type: Recreate
+        ingress:
+          enabled: false
+        deploymentAnnotations:
+          secret.reloader.stakater.com/reload: librechat-provider-credentials
+        livenessProbe:
+          httpGet:
+            path: /livez
+            port: http
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+        librechat:
+          injectBundledCredentials:
+            mongodb: false
+            redis: false
+          imageVolume:
+            storageClassName: {{ .Values.storage.fast | quote }}
+          configEnv:
+            DOMAIN_CLIENT: {{ $url | quote }}
+            DOMAIN_SERVER: {{ $url | quote }}
+            ALLOW_EMAIL_LOGIN: "false"
+            ALLOW_REGISTRATION: "false"
+            ALLOW_SOCIAL_LOGIN: "true"
+            ALLOW_SOCIAL_REGISTRATION: "true"
+            OPENID_ISSUER: {{ printf "https://auth.%s" .Values.domains.external | quote }}
+            OPENID_CLIENT_ID: librechat
+            OPENID_CALLBACK_URL: /oauth/openid/callback
+            OPENID_SCOPE: "openid profile email groups"
+            OPENID_ADMIN_ROLE: media-admin
+            OPENID_ADMIN_ROLE_PARAMETER_PATH: groups
+            OPENID_ADMIN_ROLE_TOKEN_KIND: userinfo
+            OPENID_USE_PKCE: "true"
+            OPENID_GENERATE_NONCE: "true"
+            OPENID_BUTTON_LABEL: "Sign in with Authelia"
+            SEARCH: "true"
+            USE_REDIS: "true"
+            ENDPOINTS: agents,custom
+          configYamlContent: |
+            version: 1.3.19
+            cache: true
+            endpoints:
+              custom:
+                - name: LiteLLM
+                  apiKey: ${LITELLM_API_KEY}
+                  baseURL: ${LITELLM_URL}
+                  models:
+                    default: [{{ .Values.librechat.chatModel | quote }}]
+                    fetch: false
+                  titleConvo: false
+        mongodb:
+          enabled: true
+          fullnameOverride: librechat-mongodb
+          auth:
+            existingSecret: librechat-storage-credentials
+            usernames: [librechat]
+            databases: [LibreChat]
+          persistence:
+            enabled: true
+            storageClass: {{ .Values.storage.fast | quote }}
+        meilisearch:
+          persistence:
+            enabled: true
+            storageClass: {{ .Values.storage.fast | quote }}
+        redis:
+          enabled: false
+        librechat-rag-api:
+          enabled: true
+          enableServiceLinks: false
+          env:
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $dbCredentials }}
+                  key: hostname
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $dbCredentials }}
+                  key: username
+            - name: RAG_OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: librechat-provider-credentials
+                  key: LITELLM_API_KEY
+            - name: RAG_OPENAI_BASEURL
+              valueFrom:
+                secretKeyRef:
+                  name: librechat-provider-credentials
+                  key: LITELLM_URL
+          rag:
+            replicaCount: 1
+            configEnv:
+              EMBEDDINGS_MODEL: {{ .Values.librechat.embeddingModel | quote }}
+          postgresql:
+            enabled: false
+            auth:
+              database: {{ .Values.librechat.postgres.database | quote }}
+              existingSecret: {{ $dbCredentials }}
+              secretKeys:
+                userPasswordKey: password
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: librechat
+spec:
+  parentRefs:
+    - name: gateway
+      namespace: system-envoy
+      sectionName: https
+  hostnames:
+    - {{ $host | quote }}
+  rules:
+    - backendRefs:
+        - name: librechat
+          port: 3080

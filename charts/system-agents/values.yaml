@@ -1,8 +1,24 @@
 domains:
   external: example.com
 
+project: tenant-system-agents
+
 storage:
+  fast: thorin-fast
   nobackup: thorin-nobackup
+
+librechat:
+  chartVersion: "3.2.1"
+  postgres:
+    name: librechat-db
+    database: librechat-vectordb
+    image: pgvector/pgvector:pg16
+  redis:
+    image: redis:8.10
+    size: 1Gi
+    memoryMi: 256
+  chatModel: gpt-6-luna
+  embeddingModel: qwen-embedding-4b
 
 crossplane:
   enabled: true
@@ -21,6 +37,21 @@ crossplane:
           value: litellm
         - key: output
           value: onprem/dynamic/postgres-app-litellm
+
+    librechat-models:
+      enabled: true
+      type: model
+      provider: litellm
+      name: librechat-models
+      vars:
+        - key: input
+          value: onprem/dynamic/litellm
+        - key: model
+          value: '{{ list .Values.librechat.chatModel .Values.librechat.embeddingModel | join "," }}'
+        - key: enable_expire
+          value: "false"
+        - key: output
+          value: onprem/dynamic/librechat-litellm
 
 litellm:
   image: ghcr.io/berriai/litellm:v1.111.0

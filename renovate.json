@@ -350,6 +350,19 @@
     },
     {
       "customType": "regex",
+      "description": "LibreChat OCI Helm chart",
+      "managerFilePatterns": [
+        "/^charts/system-agents/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)librechat:\\r?\\n  chartVersion: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "ghcr.io/librechat-ai/librechat-chart/librechat",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
       "description": "Mordor image.name/tag pairs",
       "managerFilePatterns": [
         "/^charts/mordor/.*\\.ya?ml$/"
