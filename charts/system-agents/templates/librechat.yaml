@@ -115,7 +115,7 @@ spec:
                   models:
                     default: {{ .Values.librechat.chatModels | toJson }}
                     fetch: false
-                  titleConvo: false
+                  titleConvo: true
         mongodb:
           enabled: true
           fullnameOverride: librechat-mongodb
