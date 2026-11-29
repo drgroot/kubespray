@@ -1000,8 +1000,8 @@ authelia:
           require_pkce: true
           pkce_challenge_method: S256
           redirect_uris:
-            - https://librechat.{{ .Values.domains.external }}/oauth/openid/callback
-            - https://librechat.{{ .Values.domains.external }}/api/admin/oauth/openid/callback
+            - https://chat.{{ .Values.domains.external }}/oauth/openid/callback
+            - https://chat.{{ .Values.domains.external }}/api/admin/oauth/openid/callback
           scopes:
             - openid
             - profile
