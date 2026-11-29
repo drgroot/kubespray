@@ -129,6 +129,13 @@ data:
           {{- end }}
       {{- end }}
       {{- end }}
+      {{- range $model := .Values.litellm.chatgpt.imageModels }}
+      - model_name: {{ $model | quote }}
+        litellm_params:
+          model: {{ printf "chatgpt/%s" $model | quote }}
+        model_info:
+          mode: image_generation
+      {{- end }}
       {{- end }}
     general_settings:
       ui_access_mode: admin_only
