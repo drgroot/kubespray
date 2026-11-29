@@ -1,0 +1,240 @@
+{{- $host := printf "arr-mcp.%s.svc.cluster.local" .Release.Namespace -}}
+{{- $image := "ghcr.io/bardesss/arr-mcp:2.6.1" -}}
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: arr-mcp-credentials
+spec:
+  length: 48
+  digits: 12
+  symbols: 0
+  allowRepeat: true
+  secretKeys:
+    - admin-password
+    - librechat-token
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: arr-mcp-credentials
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: arr-mcp-credentials
+    creationPolicy: Orphan
+    immutable: true
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: arr-mcp-credentials
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: arr-mcp-credentials
+spec:
+  updatePolicy: Replace
+  deletionPolicy: None
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: vault
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: arr-mcp-credentials
+  data:
+    - match:
+        remoteRef:
+          remoteKey: dynamic/arr-mcp
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: arr-mcp-config
+spec:
+  secretStoreRef:
+    name: vault
+    kind: ClusterSecretStore
+  target:
+    name: arr-mcp-config
+    template:
+      engineVersion: v2
+      data:
+        config.yaml: |
+          auth:
+            username: admin
+            allowed_hosts:
+              - {{ $host | quote }}
+            tokens:
+              - name: librechat
+                tier: read
+                hash: "sha256:{{ `{{ .mcp_token | sha256sum }}` }}"
+          services:
+            prowlarr:
+              url: http://media-narrs-prowlarr-svc:9696
+              api_key_file: /run/arr-mcp/prowlarr_api_key
+            radarr:
+              url: http://media-narrs-radarr-svc:7878
+              api_key_file: /run/arr-mcp/radarr_api_key
+            sonarr:
+              url: http://media-narrs-sonarr-svc:8989
+              api_key_file: /run/arr-mcp/sonarr_api_key
+        admin_password: {{ `{{ .admin_password }}` | quote }}
+        prowlarr_api_key: {{ `{{ .prowlarr_api_key }}` | quote }}
+        radarr_api_key: {{ `{{ .radarr_api_key }}` | quote }}
+        sonarr_api_key: {{ `{{ .sonarr_api_key }}` | quote }}
+  data:
+    - secretKey: admin_password
+      remoteRef:
+        key: dynamic/arr-mcp
+        property: admin-password
+    - secretKey: mcp_token
+      remoteRef:
+        key: dynamic/arr-mcp
+        property: librechat-token
+    {{- range $app := list "prowlarr" "radarr" "sonarr" }}
+    - secretKey: {{ $app }}_api_key
+      remoteRef:
+        key: vendor/selfhosted-app-tokens
+        property: {{ $app }}-key
+    {{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: arr-mcp
+  annotations:
+    secret.reloader.stakater.com/reload: arr-mcp-config
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: arr-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: arr-mcp
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: prepare-config
+          image: {{ $image }}
+          command: [node, --input-type=module, -e]
+          args:
+            - |
+              import { readFile, writeFile } from 'node:fs/promises';
+              import { parse, stringify } from 'yaml';
+              import { hashPassword } from './dist/src/core/session.js';
+
+              const config = parse(await readFile('/seed/config.yaml', 'utf8'));
+              const password = await readFile('/seed/admin_password', 'utf8');
+              config.auth.password_hash = await hashPassword(password);
+              await writeFile('/config/config.yaml', stringify(config), { mode: 0o600 });
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /config
+            - name: config
+              mountPath: /seed
+              readOnly: true
+      containers:
+        - name: arr-mcp
+          image: {{ $image }}
+          ports:
+            - name: http
+              containerPort: 6060
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /config
+            - name: api-keys
+              mountPath: /run/arr-mcp
+              readOnly: true
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: config
+          secret:
+            secretName: arr-mcp-config
+            defaultMode: 0440
+            items:
+              - key: config.yaml
+                path: config.yaml
+              - key: admin_password
+                path: admin_password
+        - name: api-keys
+          secret:
+            secretName: arr-mcp-config
+            defaultMode: 0440
+            items:
+              {{- range $app := list "prowlarr" "radarr" "sonarr" }}
+              - key: {{ $app }}_api_key
+                path: {{ $app }}_api_key
+              {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: arr-mcp
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: arr-mcp
+  ports:
+    - name: http
+      port: 6060
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: arr-mcp
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: arr-mcp
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: system-agents
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: librechat
+              app.kubernetes.io/instance: librechat
+      ports:
+        - protocol: TCP
+          port: 6060
