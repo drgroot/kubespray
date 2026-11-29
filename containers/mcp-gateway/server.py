@@ -283,7 +283,15 @@ manager = StreamableHTTPSessionManager(
 class AuthenticatedMcp:
     async def __call__(self, scope, receive, send):
         request = Request(scope)
-        candidates = request.query_params.getlist("token")
+        authorization = request.headers.getlist("authorization")
+        candidates = []
+        # An explicit Authorization header takes precedence over the legacy query token.
+        if len(authorization) == 1:
+            scheme, _, token = authorization[0].partition(" ")
+            if scheme.lower() == "bearer":
+                candidates = [token.lstrip(" ")]
+        elif not authorization:
+            candidates = request.query_params.getlist("token")
         try:
             expected = read_secret("onprem-mcp-token")
         except (OSError, ValueError):

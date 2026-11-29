@@ -71,11 +71,11 @@ spec:
                   secretKeyRef:
                     name: librechat-provider-credentials
                     key: KEENABLE_API_KEY
-              - name: MCP_GATEWAY_QUERY_TOKEN
+              - name: MCP_GATEWAY_TOKEN
                 valueFrom:
                   secretKeyRef:
                     name: librechat-provider-credentials
-                    key: MCP_GATEWAY_QUERY_TOKEN
+                    key: MCP_GATEWAY_TOKEN
               - name: AFFINE_MCP_TOKEN
                 valueFrom:
                   secretKeyRef:
@@ -176,7 +176,10 @@ spec:
                   Authorization: "Bearer ${ARR_MCP_TOKEN}"
               homeserver:
                 type: streamable-http
-                url: "http://mcp-gateway.mordor.svc.cluster.local:8080/mcp?token=${MCP_GATEWAY_QUERY_TOKEN}"
+                url: "http://mcp-gateway.mordor.svc.cluster.local:8080/mcp"
+                requiresOAuth: false
+                headers:
+                  Authorization: "Bearer ${MCP_GATEWAY_TOKEN}"
               servcmiro:
                 type: streamable-http
                 url: "http://affine.mordor.svc.cluster.local:3010/api/workspaces/320c07fd-57ef-435d-80aa-f4ac8faaaa2d/mcp"
