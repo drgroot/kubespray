@@ -13,7 +13,6 @@ from pathlib import Path
 import httpx
 from mcp import ClientSession, StdioServerParameters, types
 from mcp.client.stdio import stdio_client
-from mcp.client.streamable_http import streamable_http_client
 from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
@@ -55,44 +54,28 @@ async def gitea_transport():
 
 
 @asynccontextmanager
-async def affine_transport():
-    async with httpx.AsyncClient(
-        headers={"Authorization": f"Bearer {read_secret('affine-mcp-token')}"},
-        timeout=httpx.Timeout(timeout.total_seconds(), connect=5),
-        trust_env=False,
-    ) as client:
-        async with streamable_http_client(
-            os.environ["AFFINE_MCP_URL"], http_client=client
-        ) as (read, write, _):
-            yield read, write
-
-
-transports = {"gitea": gitea_transport, "affine": affine_transport}
-
-
-@asynccontextmanager
-async def upstream(provider):
+async def gitea_session():
     try:
         async with asyncio.timeout(timeout.total_seconds()):
-            async with transports[provider]() as (read, write):
+            async with gitea_transport() as (read, write):
                 async with ClientSession(read, write, read_timeout_seconds=timeout) as session:
                     await session.initialize()
                     yield session
     except Exception as error:
-        logger.warning("%s MCP request failed (%s)", provider, type(error).__name__)
+        logger.warning("Gitea MCP request failed (%s)", type(error).__name__)
         raise McpError(
-            types.ErrorData(code=-32000, message=f"{provider} MCP request failed")
+            types.ErrorData(code=-32000, message="gitea MCP request failed")
         ) from None
 
 
-async def list_upstream_tools(provider: str) -> list[types.Tool]:
+async def list_gitea_tools() -> list[types.Tool]:
     tools = []
-    async with upstream(provider) as session:
+    async with gitea_session() as session:
         cursor = None
         while True:
             page = await session.list_tools(cursor)
             tools.extend(
-                tool.model_copy(update={"name": f"{provider}_{tool.name}"})
+                tool.model_copy(update={"name": f"gitea_{tool.name}"})
                 for tool in page.tools
             )
             cursor = page.nextCursor
@@ -262,10 +245,8 @@ server = Server("onprem-mcp")
 
 @server.list_tools()
 async def list_tools() -> list[types.Tool]:
-    gitea, affine = await asyncio.gather(
-        list_upstream_tools("gitea"), list_upstream_tools("affine")
-    )
-    return [*gitea, *affine, prometheus_tool, workloads_tool]
+    gitea = await list_gitea_tools()
+    return [*gitea, prometheus_tool, workloads_tool]
 
 
 async def call_tool(request: types.CallToolRequest) -> types.ServerResult:
@@ -274,9 +255,9 @@ async def call_tool(request: types.CallToolRequest) -> types.ServerResult:
     if request.params.name == workloads_tool.name:
         return types.ServerResult(await list_workloads(request.params.arguments))
     provider, _, name = request.params.name.partition("_")
-    if provider not in transports or not name:
+    if provider != "gitea" or not name:
         raise McpError(types.ErrorData(code=-32602, message="Unknown tool"))
-    async with upstream(provider) as session:
+    async with gitea_session() as session:
         result = await session.send_request(
             types.ClientRequest(
                 types.CallToolRequest(
@@ -322,7 +303,7 @@ async def health(request):
 
 async def ready(request):
     try:
-        for name in ("onprem-mcp-token", "gitea-token", "affine-mcp-token"):
+        for name in ("onprem-mcp-token", "gitea-token"):
             read_secret(name)
     except (OSError, ValueError):
         return PlainTextResponse("Credentials unavailable", status_code=503)

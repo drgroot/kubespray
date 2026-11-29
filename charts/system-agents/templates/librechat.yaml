@@ -1,5 +1,6 @@
 {{- $host := printf "chat.%s" .Values.domains.external -}}
 {{- $url := printf "https://%s" $host -}}
+{{- $sureHost := printf "sure.%s" .Values.domains.external -}}
 {{- $dbCredentials := printf "%s-credentials" .Values.librechat.postgres.name -}}
 {{- $inputLimits := dict -}}
 {{- if .Values.litellm.chatgpt.authPersistence.enabled -}}
@@ -70,6 +71,21 @@ spec:
                   secretKeyRef:
                     name: librechat-provider-credentials
                     key: KEENABLE_API_KEY
+              - name: MCP_GATEWAY_QUERY_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: MCP_GATEWAY_QUERY_TOKEN
+              - name: AFFINE_MCP_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: AFFINE_MCP_TOKEN
+              - name: ARR_MCP_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-arr-mcp-credentials
+                    key: ARR_MCP_TOKEN
               - name: MONGODB_PASSWORD
                 valueFrom:
                   secretKeyRef:
@@ -92,7 +108,7 @@ spec:
         ingress:
           enabled: false
         deploymentAnnotations:
-          secret.reloader.stakater.com/reload: librechat-provider-credentials
+          secret.reloader.stakater.com/reload: "librechat-provider-credentials,librechat-arr-mcp-credentials"
         livenessProbe:
           httpGet:
             path: /livez
@@ -132,6 +148,14 @@ spec:
             cache: true
             interface:
               webSearch: true
+              retentionMode: all
+              temporaryChatRetention: 720 # 30 days
+              generalChatRetention: 4320 # 180 days
+              retainAgentFiles: true
+              schedules:
+                use: true
+                create: true
+                maxPerUser: 50
             webSearch:
               searchProvider: keenable
               scraperProvider: keenable
@@ -140,6 +164,27 @@ spec:
             mcpSettings:
               allowedAddresses:
                 - "mcp-gateway.mordor.svc.cluster.local:8080"
+                - "affine.mordor.svc.cluster.local:3010"
+                - {{ printf "%s:443" $sureHost | quote }}
+                - "arr-mcp.media.svc.cluster.local:6060"
+            mcpServers:
+              arr-mcp:
+                type: streamable-http
+                url: "http://arr-mcp.media.svc.cluster.local:6060/mcp"
+                requiresOAuth: false
+                headers:
+                  Authorization: "Bearer ${ARR_MCP_TOKEN}"
+              homeserver:
+                type: streamable-http
+                url: "http://mcp-gateway.mordor.svc.cluster.local:8080/mcp?token=${MCP_GATEWAY_QUERY_TOKEN}"
+              servcmiro:
+                type: streamable-http
+                url: "http://affine.mordor.svc.cluster.local:3010/api/workspaces/320c07fd-57ef-435d-80aa-f4ac8faaaa2d/mcp"
+                headers:
+                  Authorization: "Bearer ${AFFINE_MCP_TOKEN}"
+              sure:
+                type: streamable-http
+                url: {{ printf "https://%s/mcp" $sureHost | quote }}
             endpoints:
               custom:
                 - name: LiteLLM
