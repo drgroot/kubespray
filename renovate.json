@@ -447,13 +447,6 @@
       "allowedVersions": "/^v\\d+\\.\\d+\\.\\d+$/"
     },
     {
-      "description": "Treat four-part OnlyOffice tags as versions",
-      "matchDepNames": [
-        "dockerhub.yusufali.ca/onlyoffice/documentserver"
-      ],
-      "versioning": "loose"
-    },
-    {
       "description": "Track pgvector releases within the existing PostgreSQL major tag family",
       "matchDepNames": [
         "pgvector/pgvector"
