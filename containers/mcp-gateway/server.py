@@ -291,15 +291,11 @@ async def call_tool(request: types.CallToolRequest) -> types.ServerResult:
 
 
 server.request_handlers[types.CallToolRequest] = call_tool
-host = os.environ.get("MCP_HOSTNAME", "mcp.yusufali.ca")
 manager = StreamableHTTPSessionManager(
     server,
     stateless=True,
     json_response=True,
-    security_settings=TransportSecuritySettings(
-        allowed_hosts=[host, f"{host}:443", "localhost:*", "127.0.0.1:*"],
-        allowed_origins=[f"https://{host}"],
-    ),
+    security_settings=TransportSecuritySettings(enable_dns_rebinding_protection=False),
 )
 
 
