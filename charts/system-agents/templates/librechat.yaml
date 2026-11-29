@@ -168,7 +168,7 @@ spec:
                 - {{ printf "%s:443" $sureHost | quote }}
                 - "arr-mcp.media.svc.cluster.local:6060"
             mcpServers:
-              arr-mcp:
+              media:
                 type: streamable-http
                 url: "http://arr-mcp.media.svc.cluster.local:6060/mcp"
                 requiresOAuth: false
