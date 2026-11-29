@@ -66,6 +66,12 @@ spec:
                   secretKeyRef:
                     name: librechat-provider-credentials
                     key: LITELLM_URL
+              - name: IMAGE_GEN_OAI_API_KEY
+                value: "$(LITELLM_API_KEY)"
+              - name: IMAGE_GEN_OAI_BASEURL
+                value: "$(LITELLM_URL)"
+              - name: IMAGE_GEN_OAI_MODEL
+                value: gpt-image-2.6-flare
               - name: KEENABLE_API_KEY
                 valueFrom:
                   secretKeyRef:
