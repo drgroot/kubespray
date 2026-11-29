@@ -49,12 +49,10 @@ spec:
             - name: http
               containerPort: 8080
           env:
-            - name: MCP_HOSTNAME
-              value: {{ .Values.mcpGateway.hostname | quote }}
-            - name: GITEA_URL
-              value: {{ .Values.mcpGateway.giteaURL | quote }}
-            - name: AFFINE_MCP_URL
-              value: {{ printf "http://affine.%s.svc.cluster.local:3010/api/workspaces/%s/mcp" .Release.Namespace .Values.mcpGateway.affineWorkspaceID | quote }}
+            {{- range $name, $value := .Values.mcpGateway.env }}
+            - name: {{ $name }}
+              value: {{ tpl (toString $value) $ | quote }}
+            {{- end }}
           volumeMounts:
             - name: credentials
               mountPath: /var/run/mcp-secrets
@@ -112,7 +110,7 @@ spec:
       namespace: system-envoy
       sectionName: https
   hostnames:
-    - {{ .Values.mcpGateway.hostname | quote }}
+    - {{ tpl .Values.mcpGateway.env.MCP_HOSTNAME . | quote }}
   rules:
     - matches:
         - path:
