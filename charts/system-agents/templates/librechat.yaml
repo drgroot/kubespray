@@ -65,6 +65,11 @@ spec:
                   secretKeyRef:
                     name: librechat-provider-credentials
                     key: LITELLM_URL
+              - name: KEENABLE_API_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: KEENABLE_API_KEY
               - name: MONGODB_PASSWORD
                 valueFrom:
                   secretKeyRef:
@@ -125,6 +130,13 @@ spec:
           configYamlContent: |
             version: 1.3.19
             cache: true
+            interface:
+              webSearch: true
+            webSearch:
+              searchProvider: keenable
+              scraperProvider: keenable
+              rerankerType: none
+              keenableApiKey: "${KEENABLE_API_KEY}"
             mcpSettings:
               allowedAddresses:
                 - "mcp-gateway.mordor.svc.cluster.local:8080"
