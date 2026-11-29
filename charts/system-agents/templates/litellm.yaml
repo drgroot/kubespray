@@ -124,6 +124,9 @@ data:
           order: 2
         model_info:
           mode: responses
+          {{- with index $.Values.litellm.chatgpt.maxInputTokens $model }}
+          max_input_tokens: {{ . }}
+          {{- end }}
       {{- end }}
       {{- end }}
       {{- end }}
