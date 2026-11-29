@@ -1934,6 +1934,10 @@ coder:
     domain: coder.{{ .Values.domains.external }}
     annotations: {}
   env:
+    - name: CODER_OAUTH2_PROVIDER_ENABLE
+      value: "true"
+    - name: CODER_EXPERIMENTS
+      value: "mcp-server-http"
     - name: CODER_OAUTH2_GITHUB_DEFAULT_PROVIDER_ENABLE
       value: "false"
     - name: CODER_DISABLE_PASSWORD_AUTH
