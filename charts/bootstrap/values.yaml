@@ -192,6 +192,7 @@ tenants:
     namespace: system-agents
     createNamespace: true
     permissions:
+      - argo
       - pvc
     sources:
       - url: https://github.com/drgroot/kubespray.git
