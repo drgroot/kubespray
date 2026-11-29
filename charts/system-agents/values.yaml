@@ -17,7 +17,9 @@ librechat:
     image: redis:8.10
     size: 1Gi
     memoryMi: 256
-  chatModel: gpt-6-luna
+  chatModels:
+    - gpt-6-luna
+    - codex-gpt-6-luna
   embeddingModel: qwen-embedding-4b
 
 crossplane:
@@ -47,7 +49,7 @@ crossplane:
         - key: input
           value: onprem/dynamic/litellm
         - key: model
-          value: '{{ list .Values.librechat.chatModel .Values.librechat.embeddingModel | join "," }}'
+          value: '{{ append .Values.librechat.chatModels .Values.librechat.embeddingModel | join "," }}'
         - key: enable_expire
           value: "false"
         - key: output
