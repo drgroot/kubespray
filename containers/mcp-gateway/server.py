@@ -360,12 +360,35 @@ async def call_tool(request: types.CallToolRequest) -> types.ServerResult:
 
 
 server.request_handlers[types.CallToolRequest] = call_tool
-manager = StreamableHTTPSessionManager(
-    server,
-    stateless=True,
-    json_response=True,
-    security_settings=TransportSecuritySettings(enable_dns_rebinding_protection=False),
-)
+
+image_server = Server("onprem-mcp-image")
+
+
+@image_server.list_tools()
+async def list_image_tools() -> list[types.Tool]:
+    return [image_tool]
+
+
+async def call_image_tool(request: types.CallToolRequest) -> types.ServerResult:
+    if request.params.name != image_tool.name:
+        raise McpError(types.ErrorData(code=-32602, message="Unknown tool"))
+    return types.ServerResult(await generate_image(request.params.arguments))
+
+
+image_server.request_handlers[types.CallToolRequest] = call_image_tool
+
+
+def make_session_manager(mcp_server: Server) -> StreamableHTTPSessionManager:
+    return StreamableHTTPSessionManager(
+        mcp_server,
+        stateless=True,
+        json_response=True,
+        security_settings=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+    )
+
+
+manager = make_session_manager(server)
+image_manager = make_session_manager(image_server)
 
 
 class AuthenticatedMcp:
@@ -380,14 +403,21 @@ class AuthenticatedMcp:
                 candidates = [token.lstrip(" ")]
         elif not authorization:
             candidates = request.query_params.getlist("token")
+        if len(candidates) != 1:
+            await PlainTextResponse("Unauthorized", status_code=401)(scope, receive, send)
+            return
+
+        token = candidates[0]
+        if token == "image":
+            await image_manager.handle_request({**scope, "query_string": b""}, receive, send)
+            return
+
         try:
             expected = read_secret("onprem-mcp-token")
         except (OSError, ValueError):
             await PlainTextResponse("Service unavailable", status_code=503)(scope, receive, send)
             return
-        if len(candidates) != 1 or not hmac.compare_digest(
-            expected.encode(), candidates[0].encode()
-        ):
+        if not hmac.compare_digest(expected.encode(), token.encode()):
             await PlainTextResponse("Unauthorized", status_code=401)(scope, receive, send)
             return
         await manager.handle_request({**scope, "query_string": b""}, receive, send)
@@ -408,7 +438,7 @@ async def ready(request):
 
 @asynccontextmanager
 async def lifespan(app):
-    async with manager.run():
+    async with manager.run(), image_manager.run():
         yield
 
 
