@@ -48,8 +48,6 @@ volumeMounts:
   - name: storage
     mountPath: /srv
     subPath: data
-  - name: social-media
-    mountPath: /srv/users/yusuf/social_media
   - name: syncthing
     mountPath: /srv/users/yusuf/syncthing
     subPath: documents
@@ -58,10 +56,6 @@ volumes:
   - name: syncthing
     persistentVolumeClaim:
       claimName: syncthing-pvc
-  - name: social-media
-    nfs:
-      server: 192.168.1.3
-      path: /nobackup/models/social_media
   - name: filebrowser-config
     secret:
       secretName: filebrowser-config
