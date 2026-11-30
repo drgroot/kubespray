@@ -7,14 +7,14 @@ terraform {
   }
 
   required_providers {
-    cloudflare = {
-      source  = "cloudflare/cloudflare"
-      version = "5.29.0"
-    }
-
     vault = {
       source  = "hashicorp/vault"
       version = "5.14.0"
+    }
+
+    ovh = {
+      source  = "ovh/ovh"
+      version = "2.26.0"
     }
   }
 }
