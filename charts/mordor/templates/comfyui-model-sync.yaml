@@ -40,10 +40,11 @@ spec:
             - name: rclone
               image: {{ $config.image | quote }}
               args:
-                - copy
+                - sync
                 - /models
                 - "s3:"
                 - --config=/config/rclone/rclone.conf
+                - --delete-after
                 - --stats=1m
               volumeMounts:
                 - name: models
