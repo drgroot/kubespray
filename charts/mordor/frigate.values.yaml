@@ -100,11 +100,11 @@ route:
   auth: true
 resources:
   requests:
-    cpu: 500m
-    memory: 2Gi
+    cpu: 400m
+    memory: 2.5Gi
   limits:
-    cpu: 500m
-    memory: 2Gi
+    cpu: 1
+    memory: 4Gi
 
 securityContext:
   privileged: true
