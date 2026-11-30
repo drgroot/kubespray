@@ -57,7 +57,9 @@ spec:
         - name: cluster-docker-secrets
       containers:
         - name: mcp-gateway
-          image: {{ .Values.mcpGateway.image | quote }}
+          {{- with .Values.mcpGateway.image }}
+          image: {{ printf "%s/%s:%s" .mirror (.name | trimPrefix "docker.io/") .tag | quote }}
+          {{- end }}
           imagePullPolicy: Always
           ports:
             - name: http
