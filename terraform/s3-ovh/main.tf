@@ -1,0 +1,82 @@
+variable "name" {
+  type = string
+}
+
+variable "region" {
+  description = "OVHcloud Object Storage region."
+  type        = string
+  default     = "BHS"
+}
+
+locals {
+  project    = data.vault_generic_secret.credentials.data["project"]
+  region     = lower(var.region)
+  endpoint   = "https://s3.${local.region}.io.cloud.ovh.net"
+  bucket_arn = "arn:aws:s3:::${ovh_cloud_storage_object_bucket.bucket.name}"
+
+  access = {
+    read = {
+      bucket_actions = ["s3:GetBucketLocation", "s3:ListBucket", "s3:ListBucketVersions"]
+      object_actions = ["s3:GetObject"]
+    }
+    read-write = {
+      bucket_actions = [
+        "s3:GetBucketLocation",
+        "s3:ListBucket",
+        "s3:ListBucketMultipartUploads",
+        "s3:ListBucketVersions",
+      ]
+      object_actions = [
+        "s3:AbortMultipartUpload",
+        "s3:DeleteObject",
+        "s3:GetObject",
+        "s3:ListMultipartUploadParts",
+        "s3:PutObject",
+      ]
+    }
+  }
+}
+
+resource "ovh_cloud_storage_object_bucket" "bucket" {
+  service_name = local.project
+  region       = upper(var.region)
+  name         = var.name
+}
+
+resource "ovh_cloud_project_user" "bucket" {
+  for_each = local.access
+
+  service_name = local.project
+  description  = "${var.name}-${each.key}"
+  role_names   = ["objectstore_operator"]
+}
+
+resource "ovh_cloud_project_user_s3_policy" "bucket" {
+  for_each = local.access
+
+  service_name = local.project
+  user_id      = ovh_cloud_project_user.bucket[each.key].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = each.value.bucket_actions
+        Resource = local.bucket_arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = each.value.object_actions
+        Resource = "${local.bucket_arn}/*"
+      },
+    ]
+  })
+}
+
+resource "ovh_cloud_project_user_s3_credential" "bucket" {
+  for_each = local.access
+
+  service_name = local.project
+  user_id      = ovh_cloud_project_user.bucket[each.key].id
+}
