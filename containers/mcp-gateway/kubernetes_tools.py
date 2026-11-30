@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, StringConstraints, ValidationError, field
 max_response_bytes = 2 * 1024 * 1024
 max_log_bytes = 16 * 1024
 excluded_resources = {("generators.external-secrets.io", "generatorstates")}
+aggregated_discovery_media_type = "application/json;v=v2;g=apidiscovery.k8s.io;as=APIGroupDiscoveryList"
 
 Namespace = Annotated[str, StringConstraints(
     max_length=63, pattern=r"^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$"
@@ -23,6 +24,9 @@ ApiVersion = Annotated[str, StringConstraints(
     max_length=300, pattern=r"^(?:[a-z0-9](?:[-.a-z0-9]*[a-z0-9])?/)?v[0-9]+(?:(?:alpha|beta)[0-9]+)?$"
 )]
 Resource = Annotated[str, StringConstraints(max_length=253, pattern=r"^[a-z][a-z0-9]*$")]
+ObjectApiVersion = Annotated[ApiVersion | None, Field(
+    description="Optional Kubernetes API version. Omit to discover it from the cluster."
+)]
 
 
 class Discovery(BaseModel, extra="forbid"):
@@ -45,7 +49,7 @@ class Page(BaseModel, extra="forbid"):
 
 
 class ObjectList(Page):
-    api_version: ApiVersion = "v1"
+    api_version: ObjectApiVersion = None
     resource: Resource = Field(description="Plural API resource name, such as pods or deployments.")
     namespace: Namespace | None = Field(
         default=None, description="Omit to list across namespaces or to list cluster-scoped objects."
@@ -57,7 +61,7 @@ class ObjectList(Page):
 
 
 class ObjectGet(BaseModel, extra="forbid"):
-    api_version: ApiVersion = "v1"
+    api_version: ObjectApiVersion = None
     resource: Resource = Field(description="Plural API resource name, such as pods or deployments.")
     namespace: Namespace | None = Field(
         default=None, description="Required for namespaced resources. Omit for cluster-scoped objects."
@@ -134,17 +138,53 @@ async def read_response(response: ClientResponse) -> bytearray:
     return data
 
 
-async def read_api(client: ApiClient, path: str, params=None, *, path_params=None) -> dict:
+async def read_api(
+    client: ApiClient, path: str, params=None, *, path_params=None, accept: str = "application/json"
+) -> dict:
     # Use the generic client to preserve raw JSON for any served API, including CRDs.
     request = await client.param_serialize(
         "GET", path, path_params=path_params, query_params=params,
-        header_params={"Accept": "application/json"}, auth_settings=["BearerToken"],
+        header_params={"Accept": accept}, auth_settings=["BearerToken"],
     )
     response = await client.call_api(*request, _preload_content=False)
     payload = json.loads(await read_response(response.response))
     if not isinstance(payload, dict):
         raise ValueError("Expected a Kubernetes JSON object")
     return payload
+
+
+async def resolve_api_version(client: ApiClient, resource: str, api_version: str | None) -> str:
+    if api_version is not None:
+        return api_version
+    if not resource_allowed("v1", resource):
+        raise KubernetesError("This resource is excluded from the gateway's Kubernetes tools.")
+
+    core = await read_api(client, api_path("v1"))
+    if any(entry["name"] == resource for entry in core["resources"]):
+        return "v1"
+
+    grouped = await read_api(client, "/apis", accept=aggregated_discovery_media_type)
+    matches = []
+    for group in grouped.get("items", []):
+        name = group["metadata"]["name"]
+        # Discovery orders each group's versions by preference.
+        for version in group.get("versions", []):
+            group_version = f"{name}/{version['version']}"
+            if version.get("freshness") == "Stale" or not resource_allowed(group_version, resource):
+                continue
+            if any(entry["resource"] == resource for entry in version.get("resources", [])):
+                matches.append(group_version)
+                break
+
+    if len(matches) == 1:
+        return matches[0]
+    if matches:
+        raise KubernetesError(
+            f"Resource '{resource}' is served by multiple API groups. Specify api_version from {', '.join(matches)}."
+        )
+    raise KubernetesError(
+        f"Could not discover a usable API version for resource '{resource}'. Check the resource name or specify api_version."
+    )
 
 
 async def discover(client, args: Discovery) -> dict:
@@ -192,7 +232,8 @@ def object_summary(item: dict) -> dict:
 
 
 async def list_objects(client, args: ObjectList) -> dict:
-    path = resource_path(args.api_version, args.resource, args.namespace)
+    api_version = await resolve_api_version(client, args.resource, args.api_version)
+    path = resource_path(api_version, args.resource, args.namespace)
     params = args.query()
     if args.label_selector:
         params["labelSelector"] = args.label_selector
@@ -203,7 +244,8 @@ async def list_objects(client, args: ObjectList) -> dict:
 
 
 async def get_object(client, args: ObjectGet) -> dict:
-    path = resource_path(args.api_version, args.resource, args.namespace)
+    api_version = await resolve_api_version(client, args.resource, args.api_version)
+    path = resource_path(api_version, args.resource, args.namespace)
     data = await read_api(client, f"{path}/{{name}}", path_params={"name": args.name})
     data.get("metadata", {}).pop("managedFields", None)
     return data
