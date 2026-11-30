@@ -12,7 +12,7 @@ locals {
   project    = data.vault_generic_secret.credentials.data["project"]
   region     = lower(var.region)
   endpoint   = "https://s3.${local.region}.io.cloud.ovh.net"
-  bucket_arn = "arn:aws:s3:::${ovh_cloud_storage_object_bucket.bucket.name}"
+  bucket_arn = "arn:aws:s3:::${ovh_cloud_project_storage.bucket.name}"
 
   access = {
     read = {
@@ -37,9 +37,10 @@ locals {
   }
 }
 
-resource "ovh_cloud_storage_object_bucket" "bucket" {
+# Use the v1 bucket API supported by the existing OVH credentials.
+resource "ovh_cloud_project_storage" "bucket" {
   service_name = local.project
-  region       = upper(var.region)
+  region_name  = upper(var.region)
   name         = var.name
 }
 
