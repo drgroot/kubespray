@@ -1,6 +1,7 @@
 {{- $host := printf "chat.%s" .Values.domains.external -}}
 {{- $url := printf "https://%s" $host -}}
 {{- $sureHost := printf "sure.%s" .Values.domains.external -}}
+{{- $coderHost := printf "coder.%s" .Values.domains.external -}}
 {{- $dbCredentials := printf "%s-credentials" .Values.librechat.postgres.name -}}
 {{- $inputLimits := dict -}}
 {{- if .Values.litellm.chatgpt.authPersistence.enabled -}}
@@ -71,16 +72,16 @@ spec:
                   secretKeyRef:
                     name: librechat-provider-credentials
                     key: KEENABLE_API_KEY
-              - name: MCP_GATEWAY_TOKEN
+              - name: CODER_MCP_CLIENT_ID
                 valueFrom:
                   secretKeyRef:
                     name: librechat-provider-credentials
-                    key: MCP_GATEWAY_TOKEN
-              - name: AFFINE_MCP_TOKEN
+                    key: CODER_MCP_CLIENT_ID
+              - name: CODER_MCP_CLIENT_SECRET
                 valueFrom:
                   secretKeyRef:
                     name: librechat-provider-credentials
-                    key: AFFINE_MCP_TOKEN
+                    key: CODER_MCP_CLIENT_SECRET
               - name: ARR_MCP_TOKEN
                 valueFrom:
                   secretKeyRef:
@@ -167,6 +168,7 @@ spec:
                 - "affine.mordor.svc.cluster.local:3010"
                 - {{ printf "%s:443" $sureHost | quote }}
                 - "arr-mcp.media.svc.cluster.local:6060"
+                - {{ printf "%s:443" $coderHost | quote }}
             mcpServers:
               media:
                 type: streamable-http
@@ -180,15 +182,44 @@ spec:
                 timeout: 150000
                 requiresOAuth: false
                 headers:
-                  Authorization: "Bearer ${MCP_GATEWAY_TOKEN}"
+                  Authorization: 'Bearer {{ `{{HOMESERVER_TOKEN}}` }}'
+                customUserVars:
+                  HOMESERVER_TOKEN:
+                    title: Homeserver token
+                    description: Enter image for image generation or your registered homeserver token for all tools.
               servcmiro:
                 type: streamable-http
                 url: "http://affine.mordor.svc.cluster.local:3010/api/workspaces/320c07fd-57ef-435d-80aa-f4ac8faaaa2d/mcp"
+                requiresOAuth: false
                 headers:
-                  Authorization: "Bearer ${AFFINE_MCP_TOKEN}"
+                  Authorization: 'Bearer {{ `{{SERVCMIRO_TOKEN}}` }}'
+                customUserVars:
+                  SERVCMIRO_TOKEN:
+                    title: AFFiNE MCP token
+                    description: Enter your MCP token for the servcmiro workspace.
+              islammiro:
+                type: streamable-http
+                url: "http://affine.mordor.svc.cluster.local:3010/api/workspaces/449bb1cc-1bad-48c6-98f4-6625681dbbef/mcp"
+                requiresOAuth: false
+                headers:
+                  Authorization: 'Bearer {{ `{{ISLAMMIRO_TOKEN}}` }}'
+                customUserVars:
+                  ISLAMMIRO_TOKEN:
+                    title: AFFiNE MCP token
+                    description: Enter your MCP token for the islammiro workspace.
               sure:
                 type: streamable-http
                 url: {{ printf "https://%s/mcp" $sureHost | quote }}
+              coder:
+                type: streamable-http
+                url: {{ printf "https://%s/api/experimental/mcp/http" $coderHost | quote }}
+                requiresOAuth: true
+                oauth:
+                  authorization_url: {{ printf "https://%s/oauth2/authorize" $coderHost | quote }}
+                  token_url: {{ printf "https://%s/oauth2/tokens" $coderHost | quote }}
+                  client_id: "${CODER_MCP_CLIENT_ID}"
+                  client_secret: "${CODER_MCP_CLIENT_SECRET}"
+                  redirect_uri: {{ printf "%s/api/mcp/coder/oauth/callback" $url | quote }}
             endpoints:
               custom:
                 - name: LiteLLM
