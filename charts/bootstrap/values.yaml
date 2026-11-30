@@ -184,6 +184,12 @@ tenants:
     permissions:
       - argo
       - pvc
+    updater:
+      - name: mcp-gateway
+        image: docker.io/yusufali/mcp-gateway:latest
+        updateStrategy: digest
+        helmImageName: mcpGateway.image.name
+        helmImageVersion: mcpGateway.image.tag
     sources:
       - url: https://github.com/drgroot/kubespray.git
         path: "charts/mordor"
