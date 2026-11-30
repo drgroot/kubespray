@@ -52,7 +52,8 @@ spec:
       labels:
         app.kubernetes.io/name: mcp-gateway
     spec:
-      automountServiceAccountToken: false
+      serviceAccountName: mcp-gateway
+      automountServiceAccountToken: true
       imagePullSecrets:
         - name: cluster-docker-secrets
       containers:
@@ -108,6 +109,11 @@ spec:
                   optional: true
         - name: tmp
           emptyDir: {}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-gateway
 ---
 apiVersion: v1
 kind: Service

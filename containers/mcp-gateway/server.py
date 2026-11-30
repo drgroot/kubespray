@@ -25,6 +25,8 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
+from kubernetes_tools import call_kubernetes_tool, kubernetes_tools
+
 logger = logging.getLogger(__name__)
 secrets = Path(os.environ.get("MCP_SECRET_DIR", "/var/run/mcp-secrets"))
 timeout = timedelta(seconds=50)
@@ -323,8 +325,11 @@ server = Server("onprem-mcp")
 
 @server.list_tools()
 async def list_tools() -> list[types.Tool]:
-    gitea = await list_gitea_tools()
-    return [*gitea, prometheus_tool, workloads_tool, image_tool]
+    try:
+        gitea = await list_gitea_tools()
+    except McpError:
+        gitea = []
+    return [*gitea, prometheus_tool, workloads_tool, image_tool, *kubernetes_tools]
 
 
 async def call_tool(request: types.CallToolRequest) -> types.ServerResult:
@@ -334,6 +339,9 @@ async def call_tool(request: types.CallToolRequest) -> types.ServerResult:
         return types.ServerResult(await list_workloads(request.params.arguments))
     if request.params.name == image_tool.name:
         return types.ServerResult(await generate_image(request.params.arguments))
+    kubernetes_result = await call_kubernetes_tool(request.params.name, request.params.arguments)
+    if kubernetes_result is not None:
+        return types.ServerResult(kubernetes_result)
     provider, _, name = request.params.name.partition("_")
     if provider != "gitea" or not name:
         raise McpError(types.ErrorData(code=-32602, message="Unknown tool"))
