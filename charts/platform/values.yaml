@@ -347,6 +347,48 @@ crossplane:
         - key: org
           value: drgroot
 
+    github-comfyui-vid-dockerhub-username:
+      enabled: true
+      type: reposecret
+      provider: github
+      name: DOCKERHUB_USERNAME
+      vars:
+        - key: credentialpath
+          value: onprem/vendor/github
+        - key: usernamekey
+          value: username
+        - key: tokenkey
+          value: token
+        - key: path
+          value: onprem/vendor/docker
+        - key: property
+          value: public-username
+        - key: repository
+          value: comfyui-vid
+        - key: org
+          value: drgroot
+
+    github-comfyui-vid-dockerhub-token:
+      enabled: true
+      type: reposecret
+      provider: github
+      name: DOCKERHUB_TOKEN
+      vars:
+        - key: credentialpath
+          value: onprem/vendor/github
+        - key: usernamekey
+          value: username
+        - key: tokenkey
+          value: token
+        - key: path
+          value: onprem/vendor/docker
+        - key: property
+          value: public-password
+        - key: repository
+          value: comfyui-vid
+        - key: org
+          value: drgroot
+
     openbao-ci-creds:
       enabled: true
       type: valuegen
