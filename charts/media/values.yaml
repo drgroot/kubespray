@@ -50,6 +50,9 @@ components:
         requests:
           cpu: 150m
           memory: 512Mi
+        limits:
+          cpu: 500m
+          memory: 1Gi
       storage:
         media:
           enabled: true
@@ -111,7 +114,7 @@ components:
             nvidia.com/gpu: "1"
           limits:
             cpu: 1024m
-            memory: 2.5Gi
+            memory: 3Gi
             nvidia.com/gpu: "1"
         storage:
           metadata:
@@ -224,7 +227,8 @@ components:
             cpu: 50m
             memory: 192Mi
           limits:
-            memory: 384Mi
+            cpu: 250m
+            memory: 512Mi
         probes:
           livenessProbe:
             httpGet:
@@ -354,6 +358,13 @@ components:
     list:
       narr-search-trigger:
         type: cron
+        resources:
+          requests:
+            cpu: 1500m
+            memory: 1536Mi
+          limits:
+            cpu: 2
+            memory: 2Gi
         image:
           name: dockerhub.yusufali.ca/yusufali/narr-trigger
         schedule: "0 */3 * * *"
@@ -385,8 +396,10 @@ components:
       sabnzbd:
         resources:
           requests:
+            cpu: 100m
             memory: 2Gi
           limits:
+            cpu: 1
             memory: 3Gi
         route:
           enabled: true
