@@ -20,6 +20,24 @@ spec:
         key: vendor/selfhosted-app-tokens
         property: onprem-mcp-token
 ---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: mcp-gateway-image
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    name: vault
+    kind: ClusterSecretStore
+  target:
+    name: mcp-gateway-image
+    creationPolicy: Owner
+  data:
+    - secretKey: litellm-image-key
+      remoteRef:
+        key: dynamic/mcp-gateway-image
+        property: api-key
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -79,8 +97,13 @@ spec:
               type: RuntimeDefault
       volumes:
         - name: credentials
-          secret:
-            secretName: mcp-gateway
+          projected:
+            sources:
+              - secret:
+                  name: mcp-gateway
+              - secret:
+                  name: mcp-gateway-image
+                  optional: true
         - name: tmp
           emptyDir: {}
 ---

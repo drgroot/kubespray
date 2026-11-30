@@ -14,10 +14,26 @@ mcpGateway:
   env:
     GITEA_URL: http://gitea-http.kube-platform.svc.cluster.local:3000
     PROMETHEUS_URL: http://thanos-query.system-monitoring.svc:9090
+    LITELLM_IMAGE_URL: http://litellm.system-agents.svc.cluster.local:4000/v1
+    LITELLM_IMAGE_MODEL: gpt-image-2.6-flare
 
 crossplane:
   enabled: true
   iac:
+    mcp-gateway-image:
+      enabled: true
+      type: model
+      provider: litellm
+      vars:
+        - key: input
+          value: onprem/dynamic/litellm
+        - key: model
+          value: '{{ .Values.mcpGateway.env.LITELLM_IMAGE_MODEL }}'
+        - key: enable_expire
+          value: "false"
+        - key: output
+          value: onprem/dynamic/mcp-gateway-image
+
     s3-affine:
       enabled: true
       type: s3

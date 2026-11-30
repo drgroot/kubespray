@@ -57,7 +57,7 @@ crossplane:
         - key: input
           value: onprem/dynamic/litellm
         - key: model
-          value: '{{ concat .Values.librechat.chatModels (list .Values.librechat.embeddingModel "gpt-image-2.6-flare") | join "," }}'
+          value: '{{ append .Values.librechat.chatModels .Values.librechat.embeddingModel | join "," }}'
         - key: enable_expire
           value: "false"
         - key: output

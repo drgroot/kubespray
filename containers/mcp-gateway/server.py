@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import hmac
 import json
 import logging
@@ -9,6 +10,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
+from typing import Annotated
 
 import httpx
 from mcp import ClientSession, StdioServerParameters, types
@@ -17,7 +19,7 @@ from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.shared.exceptions import McpError
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
@@ -26,6 +28,8 @@ from starlette.routing import Route
 logger = logging.getLogger(__name__)
 secrets = Path(os.environ.get("MCP_SECRET_DIR", "/var/run/mcp-secrets"))
 timeout = timedelta(seconds=50)
+image_timeout = 120
+max_image_bytes = 10 * 1024 * 1024
 duration_pattern = re.compile(
     r"\s*(\d+(?:\.\d+)?)\s*"
     r"(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w)\s*",
@@ -100,6 +104,12 @@ class WorkloadList(BaseModel, extra="forbid"):
     )
 
 
+class ImageGeneration(BaseModel, extra="forbid"):
+    prompt: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
+        description="Describe the image to generate."
+    )
+
+
 read_only_annotations = types.ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
 )
@@ -121,19 +131,87 @@ workloads_tool = types.Tool(
     annotations=read_only_annotations,
 )
 
+image_tool = types.Tool(
+    name="generate_image",
+    description="Generate a new image from a text prompt and display it in the chat.",
+    inputSchema=ImageGeneration.model_json_schema(),
+    annotations=types.ToolAnnotations(
+        readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True
+    ),
+)
+
 
 def prometheus_result(result: dict | str) -> types.CallToolResult:
     if isinstance(result, str):
-        return prometheus_error(result)
+        return tool_error(result)
     return types.CallToolResult(
         content=[types.TextContent(type="text", text=json.dumps(result))],
         structuredContent=result,
     )
 
 
-def prometheus_error(message: str) -> types.CallToolResult:
+def tool_error(message: str) -> types.CallToolResult:
     return types.CallToolResult(
         isError=True, content=[types.TextContent(type="text", text=message)]
+    )
+
+
+async def generate_image(arguments: dict | None) -> types.CallToolResult:
+    try:
+        args = ImageGeneration.model_validate(arguments or {})
+    except ValidationError:
+        return tool_error("Provide a nonempty prompt describing the image to generate.")
+
+    base_url = os.environ.get("LITELLM_IMAGE_URL", "").strip().rstrip("/")
+    model = os.environ.get("LITELLM_IMAGE_MODEL", "").strip()
+    if not base_url or not model:
+        return tool_error("Image generation is not configured.")
+    try:
+        api_key = read_secret("litellm-image-key")
+    except (OSError, ValueError):
+        return tool_error("The image generation credential is unavailable.")
+
+    try:
+        async with asyncio.timeout(image_timeout):
+            async with httpx.AsyncClient(
+                trust_env=False, timeout=httpx.Timeout(image_timeout, connect=5)
+            ) as client:
+                response = await client.post(
+                    f"{base_url}/images/generations",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                    json={"model": model, "prompt": args.prompt, "n": 1},
+                )
+        response.raise_for_status()
+    except (TimeoutError, httpx.TimeoutException):
+        return tool_error("Image generation timed out.")
+    except httpx.HTTPStatusError as error:
+        return tool_error(f"LiteLLM rejected image generation (HTTP {error.response.status_code}).")
+    except (httpx.HTTPError, httpx.InvalidURL):
+        return tool_error("The LiteLLM image generation endpoint is unavailable.")
+
+    try:
+        data = response.json()["data"][0]["b64_json"]
+        if not isinstance(data, str) or not data:
+            raise ValueError("Missing image data")
+        if len(data) > 4 * ((max_image_bytes + 2) // 3):
+            return tool_error("The generated image exceeds 10 MiB.")
+        image = base64.b64decode(data, validate=True)
+    except (ValueError, KeyError, IndexError, TypeError):
+        return tool_error("LiteLLM returned an invalid image response.")
+
+    if len(image) > max_image_bytes:
+        return tool_error("The generated image exceeds 10 MiB.")
+    if image.startswith(b"\x89PNG\r\n\x1a\n"):
+        mime_type = "image/png"
+    elif image.startswith(b"\xff\xd8\xff"):
+        mime_type = "image/jpeg"
+    elif image.startswith(b"RIFF") and image[8:12] == b"WEBP":
+        mime_type = "image/webp"
+    else:
+        return tool_error("LiteLLM returned an unsupported image format.")
+
+    return types.CallToolResult(
+        content=[types.ImageContent(type="image", data=data, mimeType=mime_type)]
     )
 
 
@@ -141,11 +219,11 @@ async def query_prometheus(arguments: dict | None) -> types.CallToolResult:
     try:
         args = PrometheusQuery.model_validate(arguments or {})
     except ValidationError:
-        return prometheus_error(
+        return tool_error(
             "Provide a PromQL query and, optionally, a duration such as 30min."
         )
     if not args.query.strip():
-        return prometheus_error("The PromQL query must not be empty.")
+        return tool_error("The PromQL query must not be empty.")
 
     end = time.time()
     endpoint = "query"
@@ -155,12 +233,12 @@ async def query_prometheus(arguments: dict | None) -> types.CallToolResult:
     else:
         match = duration_pattern.fullmatch(args.duration)
         if not match:
-            return prometheus_error(
+            return tool_error(
                 "Use a positive duration such as 30min, 3hrs, or 1day."
             )
         seconds = float(match[1]) * unit_seconds[match[2][0].lower()]
         if not math.isfinite(seconds) or seconds <= 0:
-            return prometheus_error("The duration must be positive and finite.")
+            return tool_error("The duration must be positive and finite.")
         endpoint = "query_range"
         params.update(start=end - seconds, end=end, step=max(60, math.ceil(seconds / 1000)))
 
@@ -171,7 +249,7 @@ async def list_workloads(arguments: dict | None) -> types.CallToolResult:
     try:
         args = WorkloadList.model_validate(arguments or {})
     except ValidationError:
-        return prometheus_error("Provide a valid Kubernetes namespace or omit it to list all.")
+        return tool_error("Provide a valid Kubernetes namespace or omit it to list all.")
 
     namespace_matcher = (
         f"namespace={json.dumps(args.namespace)}"
@@ -187,21 +265,21 @@ async def list_workloads(arguments: dict | None) -> types.CallToolResult:
         "query", {"query": query, "time": time.time(), "timeout": "25s"}
     )
     if isinstance(data, str):
-        return prometheus_error(data)
+        return tool_error(data)
 
     series = data.get("result")
     if data.get("resultType") != "vector" or not isinstance(series, list):
-        return prometheus_error("Prometheus returned an unexpected workload result.")
+        return tool_error("Prometheus returned an unexpected workload result.")
 
     labels = ("namespace", "workload", "workload_type")
     workloads = set()
     for sample in series:
         metric = sample.get("metric") if isinstance(sample, dict) else None
         if not isinstance(metric, dict):
-            return prometheus_error("Prometheus returned an unexpected workload result.")
+            return tool_error("Prometheus returned an unexpected workload result.")
         values = tuple(metric.get(label) for label in labels)
         if not all(isinstance(value, str) and value for value in values):
-            return prometheus_error("Prometheus returned a workload with missing labels.")
+            return tool_error("Prometheus returned a workload with missing labels.")
         workloads.add(values)
 
     result = {"workloads": [dict(zip(labels, values)) for values in sorted(workloads)]}
@@ -246,7 +324,7 @@ server = Server("onprem-mcp")
 @server.list_tools()
 async def list_tools() -> list[types.Tool]:
     gitea = await list_gitea_tools()
-    return [*gitea, prometheus_tool, workloads_tool]
+    return [*gitea, prometheus_tool, workloads_tool, image_tool]
 
 
 async def call_tool(request: types.CallToolRequest) -> types.ServerResult:
@@ -254,6 +332,8 @@ async def call_tool(request: types.CallToolRequest) -> types.ServerResult:
         return types.ServerResult(await query_prometheus(request.params.arguments))
     if request.params.name == workloads_tool.name:
         return types.ServerResult(await list_workloads(request.params.arguments))
+    if request.params.name == image_tool.name:
+        return types.ServerResult(await generate_image(request.params.arguments))
     provider, _, name = request.params.name.partition("_")
     if provider != "gitea" or not name:
         raise McpError(types.ErrorData(code=-32602, message="Unknown tool"))
