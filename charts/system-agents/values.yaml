@@ -95,7 +95,7 @@ litellm:
         maxOutputTokens: 32768
       - name: gpt-6-luna
         upstream: Qwen3.8-27B
-        mode: chat
+        mode: responses
         maxInputTokens: 262144
         maxOutputTokens: 32768
       - name: openjev-4b
