@@ -69,7 +69,7 @@ spec:
               - {{ $host | quote }}
             tokens:
               - name: librechat
-                tier: read
+                tier: write
                 hash: "sha256:{{ `{{ .mcp_token | sha256sum }}` }}"
           services:
             prowlarr:
@@ -78,9 +78,13 @@ spec:
             radarr:
               url: http://media-narrs-radarr-svc:7878
               api_key_file: /run/arr-mcp/radarr_api_key
+              permissions:
+                safe_write: true
             sonarr:
               url: http://media-narrs-sonarr-svc:8989
               api_key_file: /run/arr-mcp/sonarr_api_key
+              permissions:
+                safe_write: true
         admin_password: {{ `{{ .admin_password }}` | quote }}
         prowlarr_api_key: {{ `{{ .prowlarr_api_key }}` | quote }}
         radarr_api_key: {{ `{{ .radarr_api_key }}` | quote }}
