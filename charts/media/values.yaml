@@ -191,6 +191,8 @@ components:
         enabled: true
     list:
       prowlarr:
+        strategy:
+          type: Recreate
         image:
           name: linuxserver/prowlarr
         volumes:
@@ -248,6 +250,8 @@ components:
                   value: "/config"
 
       radarr:
+        strategy:
+          type: Recreate
         image:
           name: linuxserver/radarr
         volumes:
@@ -296,6 +300,8 @@ components:
                   value: "/config/radarr.db"
 
       sonarr:
+        strategy:
+          type: Recreate
         image:
           name: linuxserver/sonarr
         volumes:
