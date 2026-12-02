@@ -93,8 +93,13 @@ litellm:
         mode: chat
         maxInputTokens: 262144
         maxOutputTokens: 32768
+      - name: inkling-2
+        upstream: Inkling-2-Mini-4bit
+        mode: chat
+        maxInputTokens: 262144
+        maxOutputTokens: 32768
       - name: gpt-6-luna
-        upstream: Qwen3.8-27B
+        upstream: Inkling-2-Mini-4bit
         mode: responses
         maxInputTokens: 262144
         maxOutputTokens: 32768
