@@ -209,6 +209,28 @@ spec:
                   ISLAMMIRO_TOKEN:
                     title: AFFiNE MCP token
                     description: Enter your MCP token for the islammiro workspace.
+              servc:
+                title: ServC
+                type: streamable-http
+                url: "https://nonprod-mcp.modlin.ai/mcp"
+                requiresOAuth: false
+                headers:
+                  Authorization: 'Bearer {{ `{{SERVC_MCP_TOKEN}}` }}'
+                customUserVars:
+                  SERVC_MCP_TOKEN:
+                    title: ServC token
+                    description: Enter your ServC non-production platform token.
+              modlin:
+                title: Modlin
+                type: streamable-http
+                url: "https://mcp.modlin.ai/mcp"
+                requiresOAuth: false
+                headers:
+                  Authorization: 'Bearer {{ `{{MODLIN_MCP_TOKEN}}` }}'
+                customUserVars:
+                  MODLIN_MCP_TOKEN:
+                    title: Modlin token
+                    description: Enter your Modlin platform token.
               sure:
                 type: streamable-http
                 url: {{ printf "https://%s/mcp" $sureHost | quote }}
