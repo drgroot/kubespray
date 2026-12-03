@@ -73,7 +73,7 @@ sideCars:
     resources:
       requests:
         cpu: 100m
-        memory: 512Mi
+        memory: 640Mi
       limits:
         memory: 1Gi
 
@@ -113,6 +113,6 @@ probes:
 resources:
   requests:
     cpu: 100m
-    memory: 512Mi
+    memory: 576Mi
   limits:
-    memory: 512Mi
+    memory: 1Gi
