@@ -613,16 +613,8 @@ spec:
                       key: renovate-token
                 - name: PYTHON_VERSION
                   value: {{ .Values.actionsVerions.python | quote }}
-                - name: TERRAFORM_VERSION
-                  value: {{ .Values.actionsVerions.terraform | quote }}
                 - name: VAULT_ACTION
                   value: {{ .Values.actionsVerions.vault | quote }}
-                - name: HELM_VERSION
-                  value: {{ .Values.actionsVerions.helm | quote }}
-                - name: KUBELOGIN_VERSION
-                  value: {{ .Values.actionsVerions.kubelogin | quote }}
-                - name: KUBECTL_VERSION
-                  value: {{ .Values.actionsVerions.kubectl | quote }}
                 - name: CHECKOUT_VERSION
                   value: {{ .Values.actionsVerions.checkout | quote }}
                 - name: SETUP_NODE_VERSION
@@ -631,20 +623,6 @@ spec:
                   value: {{ .Values.actionsVerions.setupPython | quote }}
                 - name: SETUP_JQ_VERSION
                   value: {{ .Values.actionsVerions.setupJq | quote }}
-                - name: SETUP_YQ_VERSION
-                  value: {{ .Values.actionsVerions.setupYq | quote }}
-                - name: SETUP_MAVEN_VERSION
-                  value: {{ .Values.actionsVerions.setupMaven | quote }}
-                - name: SETUP_JFROG_VERSION
-                  value: {{ .Values.actionsVerions.setupJfrog | quote }}
-                - name: SETUP_KUBECTL_VERSION
-                  value: {{ .Values.actionsVerions.setupKubectl | quote }}
-                - name: SETUP_HELM_VERSION
-                  value: {{ .Values.actionsVerions.setupHelm | quote }}
-                - name: SETUP_KUBELOGIN_VERSION
-                  value: {{ .Values.actionsVerions.setupKubelogin | quote }}
-                - name: SETUP_TERRAFORM_VERSION
-                  value: {{ .Values.actionsVerions.setupTerraform | quote }}
                 - name: SETUP_BUILDX_VERSION
                   value: {{ .Values.actionsVerions.setupBuildx | quote }}
                 - name: SETUP_QEMU_VERSION
@@ -657,8 +635,6 @@ spec:
                   value: {{ .Values.actionsVerions.changelog | quote }}
                 - name: JQ_VERSION
                   value: {{ .Values.actionsVerions.jq | quote }}
-                - name: YQ_VERSION
-                  value: {{ .Values.actionsVerions.yq | quote }}
                 - name: ORAS_VERSION
                   value: {{ .Values.actionsVerions.oras | quote }}
 

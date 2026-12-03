@@ -19,13 +19,8 @@ versions:
 
 actionsVerions:
   python: 3.13
-  terraform: 1.6.3
   vault: v2
-  helm: 3.10.3
-  kubelogin: v0.0.18
-  kubectl: v1.24.6
   jq: "1.6"
-  yq: "v4.44.2"
   oras: "1.2.2"
 
   # setup stuff
@@ -37,20 +32,6 @@ actionsVerions:
   setupPython: "v7"
   # renovate: datasource=github-tags depName=dcarbone/install-jq-action
   setupJq: "v3.2.0"
-  # renovate: datasource=github-tags depName=chrisdickinson/setup-yq
-  setupYq: "v1.0.1"
-  # renovate: datasource=github-tags depName=s4u/setup-maven-action
-  setupMaven: "v1.18.0"
-  # renovate: datasource=github-tags depName=jfrog/setup-jfrog-cli
-  setupJfrog: "v4"
-  # renovate: datasource=github-tags depName=azure/setup-kubectl
-  setupKubectl: "v5"
-  # renovate: datasource=github-tags depName=azure/setup-helm
-  setupHelm: "v5"
-  # renovate: datasource=github-tags depName=azure/use-kubelogin
-  setupKubelogin: "v1"
-  # renovate: datasource=github-tags depName=hashicorp/setup-terraform
-  setupTerraform: "v4"
   # renovate: datasource=github-tags depName=docker/setup-buildx-action
   setupBuildx: "v4"
   # renovate: datasource=github-tags depName=docker/setup-qemu-action
