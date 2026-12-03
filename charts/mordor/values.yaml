@@ -12,7 +12,7 @@ domains:
 mcpGateway:
   image:
     name: docker.io/yusufali/mcp-gateway
-    tag: latest
+    tag: latest@sha256:fa5ec972c8ed60037443aab314912222cfd99faad7ec3ddbb1ca706a436a9543
     mirror: dockerhub.yusufali.ca
   env:
     GITEA_URL: http://gitea-http.kube-platform.svc.cluster.local:3000
@@ -23,7 +23,7 @@ mcpGateway:
 comfyuiModelSync:
   enabled: true
   schedule: "0 */4 * * *"
-  image: dockerhub.yusufali.ca/rclone/rclone:latest
+  image: dockerhub.yusufali.ca/rclone/rclone:latest@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
   secretPath: dynamic/s3-comfyui-models
   nfs:
     server: 192.168.1.3
