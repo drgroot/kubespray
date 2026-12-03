@@ -9,7 +9,7 @@ terraform {
   required_providers {
     litellm = {
       source  = "registry.terraform.io/berriai/litellm"
-      version = "1.110.3"
+      version = "1.111.1"
     }
 
     random = {
