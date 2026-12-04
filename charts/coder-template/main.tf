@@ -204,7 +204,7 @@ resource "kubernetes_pod_v1" "steam" {
 
     init_container {
       name              = "prepare-storage"
-      image             = "dockerhub.yusufali.ca/library/alpine:3.24"
+      image             = "dockerhub.yusufali.ca/library/alpine:3.25"
       image_pull_policy = "Always"
       command = ["/bin/sh", "-ec", <<-EOT
         mkdir -p /workspace/home/.local/share/Steam /workspace/state /shared/games
