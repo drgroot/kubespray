@@ -10,14 +10,20 @@ variable "name" {
   type = string
 }
 
+variable "enable_pgvector" {
+  description = "Install pgvector in the application database. The server must provide the extension."
+  type        = bool
+  default     = false
+}
+
 data "vault_generic_secret" "db_user_credentials" {
   path = var.credentialpath
 }
 
 locals {
-  database_name    = "db_${var.name}"
-  db_username      = var.name
-  db_password      = data.vault_generic_secret.db_user_credentials.data[var.passwordkey]
+  database_name = "db_${var.name}"
+  db_username   = var.name
+  db_password   = data.vault_generic_secret.db_user_credentials.data[var.passwordkey]
 }
 
 resource "postgresql_role" "application" {
@@ -44,6 +50,13 @@ resource "postgresql_schema" "public" {
     usage  = true
     create = true
   }
+}
+
+resource "postgresql_extension" "vector" {
+  count    = var.enable_pgvector ? 1 : 0
+  name     = "vector"
+  database = postgresql_database.application.name
+  schema   = postgresql_schema.public.name
 }
 
 resource "postgresql_grant" "database" {
