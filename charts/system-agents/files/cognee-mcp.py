@@ -12,10 +12,10 @@ from starlette.responses import PlainTextResponse
 
 app = FastMCP(
     "Cognee",
-    instructions="Save durable facts with remember and look up saved facts with recall.",
+    instructions="Save durable facts with remember and search your accessible Cognee datasets with recall.",
 )
 api_url = os.environ["COGNEE_BASE_URL"]
-dataset = "librechat_memories"
+memory_dataset = "librechat_memories"
 MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16000)]
 QueryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 
@@ -49,17 +49,39 @@ async def remember(text: MemoryText):
     return result(await post(
         "/api/v1/remember",
         files={"data": (f"memory-{name}.txt", text, "text/plain")},
-        data={"datasetName": dataset, "self_improvement": "false"},
+        data={"datasetName": memory_dataset, "self_improvement": "false"},
     ))
 
 
 @app.tool
-async def recall(query: QueryText, limit: Annotated[int, Field(ge=1, le=25)] = 5):
-    """Look up relevant facts or preferences in your Cognee memories."""
-    response = await post(
-        "/api/v1/recall",
-        json={"query": query, "datasets": [dataset], "top_k": limit, "search_type": "CHUNKS"},
-    )
+async def recall(
+    query: QueryText,
+    limit: Annotated[int, Field(ge=1, le=25)] = 5,
+    search_code: Annotated[bool, Field(description="Search indexed code graphs for repository questions.")] = False,
+    dataset: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1),
+        Field(description="Dataset name or UUID. Use a UUID for shared datasets. Omit to search all readable datasets."),
+    ] | None = None,
+):
+    """Search Cognee datasets you have permission to read."""
+    if search_code:
+        payload = {
+            "query": query,
+            "topK": limit,
+            "scope": "code",
+            "codeQuery": {"operation": "ask", "question": query},
+        }
+    else:
+        payload = {"query": query, "topK": limit, "searchType": "CHUNKS"}
+    if dataset is not None:
+        try:
+            dataset_id = UUID(dataset)
+        except ValueError:
+            payload["datasets"] = [dataset]
+        else:
+            payload["datasetIds"] = [str(dataset_id)]
+    response = await post("/api/v1/recall", json=payload)
     if response.status_code == 404:
         return []
     return result(response)
@@ -68,7 +90,7 @@ async def recall(query: QueryText, limit: Annotated[int, Field(ge=1, le=25)] = 5
 @app.tool
 async def forget(data_id: UUID):
     """Remove a specific saved item by its Cognee data ID."""
-    return result(await post("/api/v1/forget", json={"dataset": dataset, "data_id": str(data_id)}))
+    return result(await post("/api/v1/forget", json={"dataset": memory_dataset, "data_id": str(data_id)}))
 
 
 @app.custom_route("/health", methods=["GET"])
