@@ -1,0 +1,96 @@
+{{- $filebrowse := .Values.cognee.pipelines.filebrowse -}}
+{{- if $filebrowse.paths -}}
+{{- $paths := list -}}
+{{- range $i, $entry := $filebrowse.paths -}}
+{{- $paths = append $paths (dict "dataset" $entry.dataset "path" $entry.path "tokenFile" (printf "filebrowse-%d" $i)) -}}
+{{- end -}}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cognee-filebrowse-sync
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  data:
+    {{- range $i, $entry := $filebrowse.paths }}
+    - secretKey: filebrowse-{{ $i }}
+      remoteRef:
+        key: {{ $entry.apiToken.path | quote }}
+        property: {{ $entry.apiToken.property | quote }}
+    {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cognee-filebrowse-sync
+data:
+  paths.json: {{ $paths | toJson | quote }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cognee-filebrowse-sync
+spec:
+  schedule: {{ $filebrowse.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: cognee-filebrowse-sync
+        spec:
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: cluster-docker-secrets
+          containers:
+            - name: sync
+              image: {{ $filebrowse.image | quote }}
+              imagePullPolicy: Always
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+                allowPrivilegeEscalation: false
+              env:
+                - name: COGNEE_API_URL
+                  value: http://cognee:8000/api/v1
+                - name: COGNEE_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: cognee-rebuild
+                      key: api-key
+                - name: FILEBROWSER_API_URL
+                  value: http://filebrowser.mordor.svc.cluster.local/api
+                - name: FILEBROWSER_SOURCE
+                  value: {{ $filebrowse.source | quote }}
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                  readOnly: true
+                - name: credentials
+                  mountPath: /credentials
+                  readOnly: true
+          volumes:
+            - name: config
+              configMap:
+                name: cognee-filebrowse-sync
+            - name: credentials
+              secret:
+                secretName: cognee-filebrowse-sync
+{{- end }}
