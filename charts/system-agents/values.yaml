@@ -48,6 +48,22 @@ cognee:
   storageSize: 10Gi
 
   pipelines:
+    filebrowse:
+      image: dockerhub.yusufali.ca/yusufali/cognee-filebrowse-sync:latest
+      schedule: "30 */4 * * *"
+      source: srv
+      paths:
+        - dataset: servc-finances
+          path: servc/contracts
+          apiToken:
+            path: vendor/selfhosted-app-tokens
+            property: filebrowser-api-key
+        - dataset: servc-finances
+          path: servc/finance
+          apiToken:
+            path: vendor/selfhosted-app-tokens
+            property: filebrowser-api-key
+
     affine:
       image: ghcr.io/toeverything/affine:0.27.4
       schedule: "*/30 * * * *"
