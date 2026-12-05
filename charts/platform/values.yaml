@@ -402,7 +402,7 @@ crossplane:
         - key: openbao_addr
           value: https://vault.{{ .Values.domains.external }}
         - key: path
-          value: onprem/data/vendor/docker,onprem/data/dynamic/docker-mirror,servc/data/iac/coder-onpremise
+          value: onprem/data/vendor/docker,onprem/data/dynamic/docker-mirror,onprem/data/vendor/selfhosted-app-tokens,servc/data/iac/coder-onpremise
         - key: capabilities
           value: read
         - key: allow_token_creation
@@ -459,7 +459,7 @@ crossplane:
         - key: username
           value: servc
         - key: path
-          value: servc/data/infra/*,servc/metadata/infra/*,servc/delete/infra/*,servc/undelete/infra/*,servc/destroy/infra/*,servc/data/nonprod/*,servc/metadata/nonprod/*,servc/delete/nonprod/*,servc/undelete/nonprod/*,servc/destroy/nonprod/*,servc/data/prod/*,servc/metadata/prod/*,servc/delete/prod/*,servc/undelete/prod/*,servc/destroy/prod/*,servc/data/iac/authelia,servc/metadata/iac/authelia,servc/delete/iac/authelia,servc/undelete/iac/authelia,servc/destroy/iac/authelia,servc/data/iac/gitea,servc/metadata/iac/gitea,servc/delete/iac/gitea,servc/undelete/iac/gitea,servc/destroy/iac/gitea,servc/data/iac/docker,servc/metadata/iac/docker,servc/delete/iac/docker,servc/undelete/iac/docker,servc/destroy/iac/docker,servc/data/iac/npm,servc/metadata/iac/npm,servc/delete/iac/npm,servc/undelete/iac/npm,servc/destroy/iac/npm,servc/data/iac/pip,servc/metadata/iac/pip,servc/delete/iac/pip,servc/undelete/iac/pip,servc/destroy/iac/pip,servc/data/nonprod/coder-postgres-secret,servc/metadata/nonprod/coder-postgres-secret,servc/delete/nonprod/coder-postgres-secret,servc/undelete/nonprod/coder-postgres-secret,servc/destroy/nonprod/coder-postgres-secret,servc/data/iac/vault,servc/metadata/iac/vault,servc/delete/iac/vault,servc/undelete/iac/vault,servc/destroy/iac/vault,servc/data/iac/litellm,servc/metadata/iac/litellm
+          value: servc/data/infra/*,servc/metadata/infra/*,servc/delete/infra/*,servc/undelete/infra/*,servc/destroy/infra/*,servc/data/nonprod/*,servc/metadata/nonprod/*,servc/delete/nonprod/*,servc/undelete/nonprod/*,servc/destroy/nonprod/*,servc/data/prod/*,servc/metadata/prod/*,servc/delete/prod/*,servc/undelete/prod/*,servc/destroy/prod/*,servc/data/iac/authelia,servc/metadata/iac/authelia,servc/delete/iac/authelia,servc/undelete/iac/authelia,servc/destroy/iac/authelia,servc/data/iac/gitea,servc/metadata/iac/gitea,servc/delete/iac/gitea,servc/undelete/iac/gitea,servc/destroy/iac/gitea,servc/data/iac/docker,servc/metadata/iac/docker,servc/delete/iac/docker,servc/undelete/iac/docker,servc/destroy/iac/docker,servc/data/iac/npm,servc/metadata/iac/npm,servc/delete/iac/npm,servc/undelete/iac/npm,servc/destroy/iac/npm,servc/data/iac/pip,servc/metadata/iac/pip,servc/delete/iac/pip,servc/undelete/iac/pip,servc/destroy/iac/pip,servc/data/nonprod/coder-postgres-secret,servc/metadata/nonprod/coder-postgres-secret,servc/delete/nonprod/coder-postgres-secret,servc/undelete/nonprod/coder-postgres-secret,servc/destroy/nonprod/coder-postgres-secret,servc/data/iac/vault,servc/metadata/iac/vault,servc/delete/iac/vault,servc/undelete/iac/vault,servc/destroy/iac/vault,servc/data/iac/litellm,servc/metadata/iac/litellm,servc/data/iac/cognee,servc/metadata/iac/cognee
         - key: capabilities
           value: create,read,update,delete,list,patch
 
@@ -1801,6 +1801,22 @@ gitea:
         cpu: "2"
 
 secretSync:
+  - name: cognee
+    input:
+      kind: ClusterSecretStore
+      name: vault
+      path: vendor/selfhosted-app-tokens
+      properties:
+        - cognee-api-key
+        - cognee-hostname
+    output:
+      kind: ClusterSecretStore
+      name: servc
+      path: iac/cognee
+      properties:
+        cognee-api-key: cognee-api-key
+        cognee-hostname: cognee-hostname
+
   - name: litellm
     input:
       kind: ClusterSecretStore
