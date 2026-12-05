@@ -150,6 +150,9 @@ spec:
             memory:
               disabled: true
             interface:
+              modelSelect: true
+              parameters: true
+              presets: true
               webSearch: true
               retentionMode: all
               temporaryChatRetention: 720 # 30 days
@@ -257,6 +260,20 @@ spec:
                   client_id: "${CODER_MCP_CLIENT_ID}"
                   client_secret: "${CODER_MCP_CLIENT_SECRET}"
                   redirect_uri: {{ printf "%s/api/mcp/coder/oauth/callback" $url | quote }}
+            modelSpecs:
+              addedEndpoints: [agents]
+              list:
+                {{- range $index, $model := .Values.librechat.chatModels }}
+                - name: {{ printf "%s-memory" $model | quote }}
+                  label: {{ $model | quote }}
+                  {{- if eq $index 0 }}
+                  default: true
+                  {{- end }}
+                  mcpServers: [memory]
+                  preset:
+                    endpoint: LiteLLM
+                    model: {{ $model | quote }}
+                {{- end }}
             endpoints:
               custom:
                 - name: LiteLLM
