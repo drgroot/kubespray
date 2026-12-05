@@ -450,6 +450,18 @@
       "ignoreUnstable": false
     },
     {
+      "description": "Group stable Cognee API and UI image updates",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "docker.io/cognee/cognee",
+        "docker.io/cognee/cognee-ui"
+      ],
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/",
+      "groupName": "Cognee API and UI"
+    },
+    {
       "description": "Track stable versioned LiteLLM images",
       "matchDatasources": [
         "docker"

@@ -130,6 +130,8 @@ spec:
               value: "true"
             - name: CORS_ALLOWED_ORIGINS
               value: {{ printf "https://%s" $host | quote }}
+            - name: UI_APP_URL
+              value: {{ printf "https://%s" $host | quote }}
             - name: TELEMETRY_DISABLED
               value: "1"
             - name: DB_PROVIDER
@@ -362,11 +364,30 @@ spec:
   hostnames:
     - {{ $host | quote }}
   rules:
-    - timeouts:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1
+        - path:
+            type: PathPrefix
+            value: /health
+        - path:
+            type: PathPrefix
+            value: /docs
+        - path:
+            type: Exact
+            value: /redoc
+        - path:
+            type: Exact
+            value: /openapi.json
+      timeouts:
         request: 300s
       backendRefs:
         - name: cognee
           port: 8000
+    - backendRefs:
+        - name: cognee-ui
+          port: 3000
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy

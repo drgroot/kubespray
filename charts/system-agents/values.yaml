@@ -32,6 +32,8 @@ librechat:
 
 cognee:
   image: docker.io/cognee/cognee:1.6.12
+  ui:
+    image: docker.io/cognee/cognee-ui:1.6.12
   mcpImage: docker.io/cognee/cognee-mcp:main-351fc32
   chatModel: gpt-6-luna
   embeddingModel: qwen-embedding-4b
