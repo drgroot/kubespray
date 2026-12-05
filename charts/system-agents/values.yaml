@@ -47,6 +47,17 @@ cognee:
   embeddingDimensions: 2560
   storageSize: 10Gi
 
+  pipelines:
+    affine:
+      schedule: "*/30 * * * *"
+      workspaces:
+        - name: servc
+          workspaceid: 320c07fd-57ef-435d-80aa-f4ac8faaaa2d
+          dataset: servc-miro
+          mcpToken:
+            path: vendor/affine-mcp
+            property: servc
+
 crossplane:
   enabled: true
   iac:
