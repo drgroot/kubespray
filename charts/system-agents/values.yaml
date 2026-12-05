@@ -34,6 +34,12 @@ cognee:
   image: docker.io/cognee/cognee:1.6.12
   ui:
     image: docker.io/cognee/cognee-ui:1.6.12
+  dns:
+    image: registry.k8s.io/coredns/coredns:v1.14.2
+    clusterResolver: 169.254.25.10
+    publicResolvers:
+      - 1.1.1.1
+      - 8.8.8.8
   mcpImage: docker.io/cognee/cognee-mcp:main-351fc32
   chatModel: gpt-6-luna
   embeddingModel: qwen-embedding-4b

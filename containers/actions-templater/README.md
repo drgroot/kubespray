@@ -23,6 +23,12 @@ DAG publication is handled by the tenant Helm job.
 The retired `agent-issue.yml`, `agent-markdown.yml`, and `issue-agent.yml`
 workflows are no longer generated and are removed from existing checkouts.
 
+For `serv-c` repositories, Actions Templator generates `cogee.yaml` to index the
+default branch in Cognee's `servc-code` dataset. It reads the Cognee hostname
+and API key from `servc/data/iac/cognee`. Cognee clones the repository's HTTPS
+URL with the workflow's repository-scoped token, so the Git hostname must
+resolve to a public address from the Cognee server.
+
 The pip typings job reuses the standard pip generator: dependency installation,
 version setup, build, distribution checks, Vault credentials, and publication.
 Only its folder, release prefix, and workflow guards are scoped to the tenant.
