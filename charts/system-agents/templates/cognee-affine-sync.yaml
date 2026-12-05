@@ -1,0 +1,111 @@
+{{- $affine := .Values.cognee.pipelines.affine -}}
+{{- if $affine.workspaces -}}
+{{- $workspaces := list -}}
+{{- range $i, $workspace := $affine.workspaces -}}
+{{- $workspaces = append $workspaces (dict "name" $workspace.name "id" $workspace.workspaceid "dataset" $workspace.dataset "tokenFile" (printf "mcp-%d" $i)) -}}
+{{- end -}}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cognee-affine-sync
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  data:
+    - secretKey: database-url
+      remoteRef:
+        key: dynamic/postgres-server-affine
+        property: url
+    {{- range $i, $workspace := $affine.workspaces }}
+    - secretKey: mcp-{{ $i }}
+      remoteRef:
+        key: {{ $workspace.mcpToken.path | quote }}
+        property: {{ $workspace.mcpToken.property | quote }}
+    {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cognee-affine-sync
+data:
+  workspaces.json: {{ $workspaces | toJson | quote }}
+  sync.cjs: |
+    {{- .Files.Get "files/cognee-affine-sync.cjs" | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cognee-affine-sync
+spec:
+  schedule: {{ $affine.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: cognee-affine-sync
+        spec:
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: cluster-docker-secrets
+          containers:
+            - name: sync
+              image: {{ $affine.image | quote }}
+              command: [node, /config/sync.cjs]
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                allowPrivilegeEscalation: false
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: cognee-affine-sync
+                      key: database-url
+                - name: COGNEE_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: cognee-rebuild
+                      key: api-key
+                - name: AFFINE_MCP_URL
+                  value: http://affine.mordor.svc.cluster.local:3010
+                - name: AFFINE_WEB_URL
+                  value: {{ printf "https://miro.%s" .Values.domains.external | quote }}
+                - name: COGNEE_API_URL
+                  value: http://cognee:8000/api/v1
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                  readOnly: true
+                - name: credentials
+                  mountPath: /credentials
+                  readOnly: true
+          volumes:
+            - name: config
+              configMap:
+                name: cognee-affine-sync
+            - name: credentials
+              secret:
+                secretName: cognee-affine-sync
+                items:
+                  {{- range $i, $_ := $affine.workspaces }}
+                  - key: mcp-{{ $i }}
+                    path: mcp-{{ $i }}
+                  {{- end }}
+{{- end }}
