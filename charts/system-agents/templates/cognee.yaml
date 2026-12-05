@@ -126,6 +126,8 @@ spec:
               value: "true"
             - name: HASH_API_KEY
               value: "true"
+            - name: ALLOW_HTTP_REQUESTS
+              value: "true"
             - name: CORS_ALLOWED_ORIGINS
               value: {{ printf "https://%s" $host | quote }}
             - name: TELEMETRY_DISABLED
@@ -383,3 +385,31 @@ spec:
       name: cognee-oidc
     redirectURL: {{ printf "https://%s/oauth2/callback" $host | quote }}
     refreshToken: false
+---
+# Cognee authenticates API-key requests to this endpoint directly.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cognee-remember-api
+spec:
+  parentRefs:
+    - name: gateway
+      namespace: system-envoy
+      sectionName: https
+  hostnames:
+    - {{ $host | quote }}
+  rules:
+    - matches:
+        - method: POST
+          path:
+            type: Exact
+            value: /api/v1/remember
+          headers:
+            - name: X-Api-Key
+              type: RegularExpression
+              value: '.+'
+      timeouts:
+        request: 300s
+      backendRefs:
+        - name: cognee
+          port: 8000
