@@ -41,6 +41,7 @@ cognee:
       - 1.1.1.1
       - 8.8.8.8
   mcpImage: docker.io/cognee/cognee-mcp:main-351fc32
+  rebuildSchedule: "*/15 * * * *"
   chatModel: gpt-6-luna
   embeddingModel: qwen-embedding-4b
   embeddingDimensions: 2560
