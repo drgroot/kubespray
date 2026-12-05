@@ -8,7 +8,7 @@ storage:
   nobackup: thorin-nobackup
 
 librechat:
-  chartVersion: "3.2.1"
+  chartVersion: "3.2.3"
   postgres:
     name: librechat-db
     database: librechat-vectordb
