@@ -1,0 +1,87 @@
+import hashlib
+import os
+from typing import Annotated
+from uuid import UUID
+
+import httpx
+from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
+from fastmcp.server.dependencies import get_http_headers
+from pydantic import Field, StringConstraints
+from starlette.responses import PlainTextResponse
+
+app = FastMCP(
+    "Cognee",
+    instructions="Save durable facts with remember and look up saved facts with recall.",
+)
+api_url = os.environ["COGNEE_BASE_URL"]
+dataset = "librechat_memories"
+MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16000)]
+QueryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
+async def post(path: str, **kwargs):
+    key = get_http_headers().get("x-api-key")
+    if not key:
+        raise ToolError("Set your personal Cognee API key in LibreChat's MCP settings.")
+
+    try:
+        async with httpx.AsyncClient(base_url=api_url, timeout=275) as client:
+            response = await client.post(path, headers={"X-Api-Key": key}, **kwargs)
+    except httpx.RequestError as error:
+        raise ToolError("Cognee could not be reached or did not respond in time.") from error
+
+    if response.status_code in (401, 403):
+        raise ToolError("Cognee refused access. Check your personal Cognee API key and permissions.")
+    return response
+
+
+def result(response: httpx.Response):
+    if response.is_error:
+        raise ToolError(f"Cognee returned HTTP {response.status_code}.")
+    return response.json()
+
+
+@app.tool
+async def remember(text: MemoryText):
+    """Save a durable fact or preference to your Cognee memories."""
+    name = hashlib.sha256(text.encode()).hexdigest()
+    return result(await post(
+        "/api/v1/remember",
+        files={"data": (f"memory-{name}.txt", text, "text/plain")},
+        data={"datasetName": dataset, "self_improvement": "false"},
+    ))
+
+
+@app.tool
+async def recall(query: QueryText, limit: Annotated[int, Field(ge=1, le=25)] = 5):
+    """Look up relevant facts or preferences in your Cognee memories."""
+    response = await post(
+        "/api/v1/recall",
+        json={"query": query, "datasets": [dataset], "top_k": limit, "search_type": "CHUNKS"},
+    )
+    if response.status_code == 404:
+        return []
+    return result(response)
+
+
+@app.tool
+async def forget(data_id: UUID):
+    """Remove a specific saved item by its Cognee data ID."""
+    return result(await post("/api/v1/forget", json={"dataset": dataset, "data_id": str(data_id)}))
+
+
+@app.custom_route("/health", methods=["GET"])
+async def health(request):
+    return PlainTextResponse("ok")
+
+
+if __name__ == "__main__":
+    app.run(
+        transport="http",
+        host="0.0.0.0",
+        port=8000,
+        stateless_http=True,
+        host_origin_protection=True,
+        allowed_hosts=[os.environ["MCP_HOST"], f'{os.environ["MCP_HOST"]}:*'],
+    )

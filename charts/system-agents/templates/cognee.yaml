@@ -1,0 +1,385 @@
+{{- $host := printf "cognee.%s" .Values.domains.external -}}
+{{- $connections := dict
+  "dynamic/cognee-litellm" (dict "LITELLM_API_KEY" "api-key" "LITELLM_URL" "model-endpoint")
+  "dynamic/cognee-pgvector" (dict "DB_HOST" "hostname" "DB_PORT" "port" "DB_NAME" "database" "DB_USERNAME" "username" "DB_PASSWORD" "password")
+  "dynamic/s3-cognee" (dict "AWS_ACCESS_KEY_ID" "accesskey" "AWS_SECRET_ACCESS_KEY" "secretkey" "AWS_REGION" "region" "STORAGE_BUCKET_NAME" "bucket")
+  "dynamic/minio-root" (dict "AWS_ENDPOINT_URL" "internal-url")
+-}}
+{{- $authKeys := list "FASTAPI_USERS_JWT_SECRET" "FASTAPI_USERS_RESET_PASSWORD_TOKEN_SECRET" "FASTAPI_USERS_VERIFICATION_TOKEN_SECRET" -}}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cognee-connections
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  data:
+    {{- range $path, $entries := $connections }}
+    {{- range $key, $property := $entries }}
+    - secretKey: {{ $key }}
+      remoteRef:
+        key: {{ $path }}
+        property: {{ $property }}
+    {{- end }}
+    {{- end }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cognee-oidc
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  data:
+    - secretKey: client-secret
+      remoteRef:
+        key: dynamic/authelia-client-creds
+        property: client-secret-cognee
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: cognee-auth
+spec:
+  length: 48
+  digits: 12
+  symbols: 0
+  allowRepeat: true
+  secretKeys:
+    {{- toYaml $authKeys | nindent 4 }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cognee-auth
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    creationPolicy: Orphan
+    immutable: true
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: cognee-auth
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cognee-system
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: {{ .Values.storage.fast | quote }}
+  resources:
+    requests:
+      storage: {{ .Values.cognee.storageSize | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cognee
+  annotations:
+    secret.reloader.stakater.com/reload: cognee-connections
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cognee
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cognee
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      imagePullSecrets:
+        - name: cluster-docker-secrets
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: cognee
+          image: {{ .Values.cognee.image | quote }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: cognee-connections
+            - secretRef:
+                name: cognee-auth
+          env:
+            - name: ENABLE_BACKEND_ACCESS_CONTROL
+              value: "true"
+            - name: REQUIRE_AUTHENTICATION
+              value: "true"
+            - name: AUTH_TOKEN_COOKIE_SECURE
+              value: "true"
+            - name: HASH_API_KEY
+              value: "true"
+            - name: CORS_ALLOWED_ORIGINS
+              value: {{ printf "https://%s" $host | quote }}
+            - name: TELEMETRY_DISABLED
+              value: "1"
+            - name: DB_PROVIDER
+              value: postgres
+            - name: VECTOR_DB_PROVIDER
+              value: pgvector
+            - name: VECTOR_DATASET_DATABASE_HANDLER
+              value: pgvector_shared
+            - name: VECTOR_DB_HOST
+              value: "$(DB_HOST)"
+            - name: VECTOR_DB_PORT
+              value: "$(DB_PORT)"
+            - name: VECTOR_DB_NAME
+              value: "$(DB_NAME)"
+            - name: VECTOR_DB_USERNAME
+              value: "$(DB_USERNAME)"
+            - name: VECTOR_DB_PASSWORD
+              value: "$(DB_PASSWORD)"
+            - name: VECTOR_POOL_ARGS
+              value: '{"pool_size":1,"max_overflow":2}'
+            - name: GRAPH_DATABASE_PROVIDER
+              value: postgres_demo
+            - name: GRAPH_DATASET_DATABASE_HANDLER
+              value: postgres_graph_shared
+            - name: GRAPH_DATABASE_HOST
+              value: "$(DB_HOST)"
+            - name: GRAPH_DATABASE_PORT
+              value: "$(DB_PORT)"
+            - name: GRAPH_DATABASE_NAME
+              value: "$(DB_NAME)"
+            - name: GRAPH_DATABASE_USERNAME
+              value: "$(DB_USERNAME)"
+            - name: GRAPH_DATABASE_PASSWORD
+              value: "$(DB_PASSWORD)"
+            - name: CACHING
+              value: "true"
+            - name: CACHE_BACKEND
+              value: redis
+            - name: CACHE_HOST
+              value: librechat-redis
+            - name: CACHE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: librechat-storage-credentials
+                  key: redis-password
+            - name: STORAGE_BACKEND
+              value: s3
+            - name: DATA_ROOT_DIRECTORY
+              value: s3://$(STORAGE_BUCKET_NAME)/data
+            - name: SYSTEM_ROOT_DIRECTORY
+              value: /cognee-storage/system
+            - name: LLM_PROVIDER
+              value: openai
+            - name: LLM_MODEL
+              value: {{ printf "openai/%s" .Values.cognee.chatModel | quote }}
+            - name: LLM_API_KEY
+              value: "$(LITELLM_API_KEY)"
+            - name: LLM_ENDPOINT
+              value: "$(LITELLM_URL)"
+            - name: EMBEDDING_PROVIDER
+              value: openai_compatible
+            - name: EMBEDDING_MODEL
+              value: {{ .Values.cognee.embeddingModel | quote }}
+            - name: EMBEDDING_DIMENSIONS
+              value: {{ .Values.cognee.embeddingDimensions | quote }}
+            - name: EMBEDDING_API_KEY
+              value: "$(LITELLM_API_KEY)"
+            - name: EMBEDDING_ENDPOINT
+              value: "$(LITELLM_URL)"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              memory: 4Gi
+          volumeMounts:
+            - name: system
+              mountPath: /cognee-storage/system
+      volumes:
+        - name: system
+          persistentVolumeClaim:
+            claimName: cognee-system
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cognee
+spec:
+  selector:
+    app.kubernetes.io/name: cognee
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cognee-mcp
+data:
+  server.py: |
+    {{- .Files.Get "files/cognee-mcp.py" | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cognee-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cognee-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cognee-mcp
+      annotations:
+        checksum/server: {{ .Files.Get "files/cognee-mcp.py" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: cluster-docker-secrets
+      containers:
+        - name: mcp
+          image: {{ .Values.cognee.mcpImage | quote }}
+          command: [python, /config/server.py]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: COGNEE_BASE_URL
+              value: http://cognee:8000
+            - name: MCP_HOST
+              value: cognee-mcp.{{ .Release.Namespace }}.svc.cluster.local
+          readinessProbe:
+            tcpSocket:
+              port: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: server
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: server
+          configMap:
+            name: cognee-mcp
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cognee-mcp
+spec:
+  selector:
+    app.kubernetes.io/name: cognee-mcp
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cognee
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cognee
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cognee-mcp
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: system-envoy
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: envoy
+      ports:
+        - port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cognee-mcp
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cognee-mcp
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: librechat
+              app.kubernetes.io/instance: librechat
+      ports:
+        - port: 8000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cognee
+spec:
+  parentRefs:
+    - name: gateway
+      namespace: system-envoy
+      sectionName: https
+  hostnames:
+    - {{ $host | quote }}
+  rules:
+    - timeouts:
+        request: 300s
+      backendRefs:
+        - name: cognee
+          port: 8000
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: cognee
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: cognee
+  oidc:
+    provider:
+      issuer: {{ printf "https://auth.%s" .Values.domains.external | quote }}
+    clientID: cognee
+    clientSecret:
+      name: cognee-oidc
+    redirectURL: {{ printf "https://%s/oauth2/callback" $host | quote }}
+    refreshToken: false

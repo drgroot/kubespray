@@ -30,6 +30,14 @@ librechat:
       cacheWrite1h: 0.2
   embeddingModel: qwen-embedding-4b
 
+cognee:
+  image: docker.io/cognee/cognee:1.6.12
+  mcpImage: docker.io/cognee/cognee-mcp:main-351fc32
+  chatModel: gpt-6-luna
+  embeddingModel: qwen-embedding-4b
+  embeddingDimensions: 2560
+  storageSize: 10Gi
+
 crossplane:
   enabled: true
   iac:
@@ -62,6 +70,49 @@ crossplane:
           value: "false"
         - key: output
           value: onprem/dynamic/librechat-litellm
+
+    cognee-models:
+      enabled: true
+      type: model
+      provider: litellm
+      name: cognee-models
+      vars:
+        - key: input
+          value: onprem/dynamic/litellm
+        - key: model
+          value: '{{ list .Values.cognee.chatModel .Values.cognee.embeddingModel | join "," }}'
+        - key: enable_expire
+          value: "false"
+        - key: output
+          value: onprem/dynamic/cognee-litellm
+
+    cognee-s3:
+      enabled: true
+      type: s3
+      provider: minio
+      name: cognee
+      vars:
+        - key: input
+          value: onprem/dynamic/minio-root
+        - key: output
+          value: onprem/dynamic/s3-cognee
+
+    cognee-pgvector:
+      enabled: true
+      type: postgres
+      provider: db
+      name: cognee
+      vars:
+        - key: input
+          value: onprem/dynamic/librechat-postgres-admin
+        - key: credentialpath
+          value: onprem/dynamic/postgres-app-creds
+        - key: passwordkey
+          value: cognee
+        - key: output
+          value: onprem/dynamic/cognee-pgvector
+        - key: enable_pgvector
+          value: "true"
 
 litellm:
   image: ghcr.io/berriai/litellm:v1.112.1

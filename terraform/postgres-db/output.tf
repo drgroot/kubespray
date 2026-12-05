@@ -4,6 +4,9 @@ variable "output" {
 
 resource "vault_generic_secret" "secrets" {
   path = var.output
+
+  depends_on = [postgresql_extension.vector]
+
   data_json = jsonencode({
     "database" : postgresql_database.application.name,
     "hostname" : data.vault_generic_secret.credentials.data["hostname"],

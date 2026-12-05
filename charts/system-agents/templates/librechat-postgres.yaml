@@ -38,7 +38,8 @@ spec:
               key: dynamic/postgres-app-creds
               property: librechat
           pushsecret:
-            enabled: false
+            enabled: true
+            remoteKey: dynamic/librechat-postgres-admin
         backup:
           image: dockerhub.yusufali.ca/rclone/rclone:latest@sha256:2687085f718d3c628f7fdfb77c52a1d344332aed543110bb88088f2c70d43eb5
           rclone:
