@@ -364,6 +364,23 @@ spec:
   hostnames:
     - {{ $host | quote }}
   rules:
+    # The UI requests a trailing slash, but the API redirects to the slashless path.
+    - matches:
+        - method: GET
+          path:
+            type: Exact
+            value: /api/v1/datasets/
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /api/v1/datasets
+      timeouts:
+        request: 300s
+      backendRefs:
+        - name: cognee
+          port: 8000
     - matches:
         - path:
             type: PathPrefix
