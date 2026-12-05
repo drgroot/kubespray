@@ -10,6 +10,7 @@ Workflow = TypedDict(
         "env": NotRequired[Dict[str, str]],
         "run-name": NotRequired[str],
         "on": Dict[str, Any],
+        "concurrency": NotRequired[Dict[str, str | bool]],
         "jobs": Dict[str, Job],
         "permissions": NotRequired[Dict[str, str]],
     },
