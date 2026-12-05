@@ -49,6 +49,7 @@ cognee:
 
   pipelines:
     affine:
+      image: ghcr.io/toeverything/affine:0.27.4
       schedule: "*/30 * * * *"
       workspaces:
         - name: servc
@@ -57,6 +58,12 @@ cognee:
           mcpToken:
             path: vendor/affine-mcp
             property: servc
+        - name: islam
+          workspaceid: 449bb1cc-1bad-48c6-98f4-6625681dbbef
+          dataset: islam-miro
+          mcpToken:
+            path: vendor/affine-mcp
+            property: islam
 
 crossplane:
   enabled: true

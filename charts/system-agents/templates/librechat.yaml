@@ -171,7 +171,6 @@ spec:
               allowedAddresses:
                 - "cognee-mcp.{{ .Release.Namespace }}.svc.cluster.local:8000"
                 - "mcp-gateway.mordor.svc.cluster.local:8080"
-                - "affine.mordor.svc.cluster.local:3010"
                 - {{ printf "%s:443" $sureHost | quote }}
                 - "arr-mcp.media.svc.cluster.local:6060"
                 - {{ printf "%s:443" $coderHost | quote }}
@@ -205,26 +204,6 @@ spec:
                   HOMESERVER_TOKEN:
                     title: Homeserver token
                     description: Enter image for image generation or your registered homeserver token for all tools.
-              servcmiro:
-                type: streamable-http
-                url: "http://affine.mordor.svc.cluster.local:3010/api/workspaces/320c07fd-57ef-435d-80aa-f4ac8faaaa2d/mcp"
-                requiresOAuth: false
-                headers:
-                  Authorization: 'Bearer {{ `{{SERVCMIRO_TOKEN}}` }}'
-                customUserVars:
-                  SERVCMIRO_TOKEN:
-                    title: AFFiNE MCP token
-                    description: Enter your MCP token for the servcmiro workspace.
-              islammiro:
-                type: streamable-http
-                url: "http://affine.mordor.svc.cluster.local:3010/api/workspaces/449bb1cc-1bad-48c6-98f4-6625681dbbef/mcp"
-                requiresOAuth: false
-                headers:
-                  Authorization: 'Bearer {{ `{{ISLAMMIRO_TOKEN}}` }}'
-                customUserVars:
-                  ISLAMMIRO_TOKEN:
-                    title: AFFiNE MCP token
-                    description: Enter your MCP token for the islammiro workspace.
               servc:
                 title: ServC
                 type: streamable-http
