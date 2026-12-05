@@ -18,7 +18,7 @@ const triggerRestore = () => restore()
     }
   });
 
-const triggerBackup = async () => {
+const createBackup = async () => {
   for (const [items, methodObj] of Object.entries(methods)) {
     for (const item of items.split(SEPERATOR)) {
       if (item) {
@@ -29,6 +29,12 @@ const triggerBackup = async () => {
   }
 
   await backup();
+};
+
+let backupInProgress: Promise<void> | undefined;
+const triggerBackup = () => {
+  backupInProgress ??= createBackup().finally(() => { backupInProgress = undefined; });
+  return backupInProgress;
 };
 
 const app = express();
@@ -48,9 +54,18 @@ app.get('/restore', async (_req, res) => {
   res.send('OK');
 });
 
-app.get('/', async (_req, res) => {
-  await triggerBackup();
-  res.sendFile(tempBackupLocation);
+app.get('/', (_req, res) => {
+  const abortDownload = (error: unknown) => {
+    console.error('Backup download failed:', error);
+    // The backup client uses curl -o without --fail and would save an HTTP error body.
+    res.destroy();
+  };
+
+  triggerBackup().then(() => {
+    res.sendFile(tempBackupLocation, (error) => {
+      if (error) abortDownload(error);
+    });
+  }).catch(abortDownload);
 });
 
 const start = () => app.listen(parseInt(process.env.PORT || '3000', 10));
