@@ -1,0 +1,77 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cognee-rebuild
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  data:
+    - secretKey: api-key
+      remoteRef:
+        key: vendor/selfhosted-app-tokens
+        property: cognee-api-key
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cognee-rebuild
+data:
+  rebuild.py: |
+    {{- .Files.Get "files/cognee-rebuild.py" | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cognee-rebuild
+spec:
+  schedule: {{ .Values.cognee.rebuildSchedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: cognee-rebuild
+        spec:
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: cluster-docker-secrets
+          containers:
+            - name: rebuild
+              image: {{ .Values.cognee.mcpImage | quote }}
+              command: [python, -u, /config/rebuild.py]
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                allowPrivilegeEscalation: false
+              env:
+                - name: COGNEE_BASE_URL
+                  value: http://cognee:8000
+                - name: COGNEE_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: cognee-rebuild
+                      key: api-key
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 24Mi
+                limits:
+                  memory: 64Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                  readOnly: true
+          volumes:
+            - name: config
+              configMap:
+                name: cognee-rebuild
