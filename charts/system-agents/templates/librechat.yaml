@@ -148,7 +148,7 @@ spec:
             version: 1.3.19
             cache: true
             memory:
-              disabled: false
+              disabled: true
             interface:
               webSearch: true
               retentionMode: all
@@ -166,12 +166,25 @@ spec:
               keenableApiKey: "${KEENABLE_API_KEY}"
             mcpSettings:
               allowedAddresses:
+                - "cognee-mcp.{{ .Release.Namespace }}.svc.cluster.local:8000"
                 - "mcp-gateway.mordor.svc.cluster.local:8080"
                 - "affine.mordor.svc.cluster.local:3010"
                 - {{ printf "%s:443" $sureHost | quote }}
                 - "arr-mcp.media.svc.cluster.local:6060"
                 - {{ printf "%s:443" $coderHost | quote }}
             mcpServers:
+              memory:
+                title: Memory
+                type: streamable-http
+                url: "http://cognee-mcp.{{ .Release.Namespace }}.svc.cluster.local:8000/mcp"
+                timeout: 300000
+                requiresOAuth: false
+                headers:
+                  X-Api-Key: '{{ `{{COGNEE_API_KEY}}` }}'
+                customUserVars:
+                  COGNEE_API_KEY:
+                    title: Cognee API key
+                    description: Enter your personal Cognee API key to access your own memories.
               media:
                 type: streamable-http
                 url: "http://arr-mcp.media.svc.cluster.local:6060/mcp"
