@@ -162,6 +162,8 @@ spec:
               value: "true"
             - name: REQUIRE_AUTHENTICATION
               value: "true"
+            - name: PERSONALIZATION_ENABLED
+              value: "true"
             - name: AUTH_TOKEN_COOKIE_SECURE
               value: "true"
             - name: HASH_API_KEY
