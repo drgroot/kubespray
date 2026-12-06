@@ -6,11 +6,9 @@
 {{- $inputLimits := dict -}}
 {{- if .Values.litellm.chatgpt.authPersistence.enabled -}}
   {{- range $model, $limit := .Values.litellm.chatgpt.maxInputTokens -}}
-    {{- $_ := set $inputLimits $model $limit -}}
     {{- $_ := set $inputLimits (printf "codex-%s" $model) $limit -}}
   {{- end -}}
 {{- end -}}
-{{- /* LiteLLM routes shared aliases to oMLX first. */ -}}
 {{- range $model := .Values.litellm.omlx.models -}}
   {{- if $model.maxInputTokens -}}
     {{- $_ := set $inputLimits $model.name $model.maxInputTokens -}}
