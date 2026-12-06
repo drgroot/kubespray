@@ -635,6 +635,23 @@ crossplane:
         - key: capabilities
           value: update
 
+    openbao-oidc-yusuf-postgres-cnpg:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: yusuf
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: manage_identity
+          value: "false"
+        - key: path
+          value: onprem/data/dynamic/postgres-cnpg
+        - key: capabilities
+          value: read
+
     openbao-oidc-yusuf-vendor:
       enabled: true
       type: openbao
