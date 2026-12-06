@@ -118,7 +118,7 @@ def copy_staged_notes(cognee, cache, lock, owner_id, conversation_id, entries):
 
 def sync_conversation(cognee, decisions, cache, owner_id, messages, librechat_user_id, conversation_id):
     conversation = {"user": librechat_user_id, "conversationId": conversation_id}
-    if messages.find_one({**conversation, "sender": "User"}, {"_id": 1}) is None:
+    if messages.count_documents({**conversation, "sender": "User"}, limit=2) < 2:
         return 0, 0
 
     lock_key = f"cognee-librechat-sync:{owner_id}:{conversation_id}"
