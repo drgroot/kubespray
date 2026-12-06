@@ -9,7 +9,7 @@ versions:
   crossplaneOpenTofuBinary: v1.13.9
   crossplaneAnsible: v0.8.0
   cnpg: "0.29.2"
-  argoupdater: "0.18"
+  argoupdater: "0.19"
   externalsecrets: 2.15.0
   nfsprovisioner: 4.0.18
   keda: 2.21.1
