@@ -10,9 +10,7 @@ storage:
 librechat:
   chartVersion: "3.2.3"
   postgres:
-    name: librechat-db
     database: librechat-vectordb
-    image: pgvector/pgvector:pg16
     secretName: librechat-cnpg-secrets
   redis:
     image: redis:8.12
