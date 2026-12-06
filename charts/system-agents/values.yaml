@@ -42,13 +42,15 @@ cognee:
   mcpImage: docker.io/cognee/cognee-mcp:main-351fc32
   rebuildSchedule: "0 */2 * * *"
   chatModel: gpt-6-luna
+  additionalModels:
+    - openjev-4b
   embeddingModel: qwen-embedding-4b
   embeddingDimensions: 2560
   storageSize: 10Gi
 
   pipelines:
+    image: dockerhub.yusufali.ca/yusufali/cognee-pipelines:latest
     filebrowse:
-      image: dockerhub.yusufali.ca/yusufali/cognee-filebrowse-sync:latest
       schedule: "30 */4 * * *"
       source: srv
       paths:
@@ -64,6 +66,11 @@ cognee:
           apiToken:
             path: vendor/selfhosted-app-tokens
             property: filebrowser-api-key
+
+    sessionMemory:
+      enabled: true
+      schedule: "*/45 * * * *"
+      existingSecret: cognee-session-memory
 
     affine:
       image: ghcr.io/toeverything/affine:0.27.4
@@ -110,7 +117,7 @@ crossplane:
         - key: input
           value: onprem/dynamic/litellm
         - key: model
-          value: '{{ list .Values.cognee.chatModel .Values.cognee.embeddingModel | join "," }}'
+          value: '{{ concat (list .Values.cognee.chatModel .Values.cognee.embeddingModel) (.Values.cognee.additionalModels | default (list)) | join "," }}'
         - key: enable_expire
           value: "false"
         - key: output
