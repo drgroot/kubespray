@@ -127,13 +127,17 @@ async function syncWorkspace(database, workspace, token) {
       const pageUrl = new URL(`/workspace/${encodeURIComponent(workspace.id)}/${encodeURIComponent(docId)}`, process.env.AFFINE_WEB_URL);
       const content = `Title: ${title || docId}\nSource: ${pageUrl}\n\n${markdown}\n`;
       const digest = createHash('md5').update(content).digest('hex');
-      if (item?.contentHash === digest) {
+      const storedNodeset = item?.externalMetadata?.node_set;
+      const nodesetChanged = workspace.nodeset &&
+        !(storedNodeset?.length === 1 && storedNodeset[0] === workspace.nodeset);
+      if (item?.contentHash === digest && !nodesetChanged) {
         stats.unchanged += 1;
         continue;
       }
 
       const form = new FormData();
       form.set('data', new Blob([content], { type: 'text/markdown' }), `affine-${encodeURIComponent(docId)}.md`);
+      if (nodesetChanged) form.set('node_set', workspace.nodeset);
       if (item) {
         const query = new URLSearchParams({ dataset_id: datasetId, data_id: item.id });
         const update = await cognee('PATCH', `/update?${query}`, form, 900_000);

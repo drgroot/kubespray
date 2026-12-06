@@ -52,13 +52,15 @@ cognee:
       schedule: "30 */4 * * *"
       source: srv
       paths:
-        - dataset: servc-finances
+        - dataset: servc
+          nodeset: finances
           path: servc/contracts
           apiToken:
             path: vendor/selfhosted-app-tokens
             property: filebrowser-api-key
-        - dataset: servc-finances
+        - dataset: servc
           path: servc/finance
+          nodeset: finances
           apiToken:
             path: vendor/selfhosted-app-tokens
             property: filebrowser-api-key
@@ -69,13 +71,14 @@ cognee:
       workspaces:
         - name: servc
           workspaceid: 320c07fd-57ef-435d-80aa-f4ac8faaaa2d
-          dataset: servc-miro
+          dataset: servc
+          nodeset: miro
           mcpToken:
             path: vendor/affine-mcp
             property: servc
         - name: islam
           workspaceid: 449bb1cc-1bad-48c6-98f4-6625681dbbef
-          dataset: islam-miro
+          dataset: islam
           mcpToken:
             path: vendor/affine-mcp
             property: islam

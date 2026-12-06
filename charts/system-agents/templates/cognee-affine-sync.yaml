@@ -2,7 +2,11 @@
 {{- if $affine.workspaces -}}
 {{- $workspaces := list -}}
 {{- range $i, $workspace := $affine.workspaces -}}
-{{- $workspaces = append $workspaces (dict "name" $workspace.name "id" $workspace.workspaceid "dataset" $workspace.dataset "tokenFile" (printf "mcp-%d" $i)) -}}
+{{- $config := dict "name" $workspace.name "id" $workspace.workspaceid "dataset" $workspace.dataset "tokenFile" (printf "mcp-%d" $i) -}}
+{{- with $workspace.nodeset -}}
+{{- $_ := set $config "nodeset" . -}}
+{{- end -}}
+{{- $workspaces = append $workspaces $config -}}
 {{- end -}}
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret

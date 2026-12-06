@@ -2,7 +2,11 @@
 {{- if $filebrowse.paths -}}
 {{- $paths := list -}}
 {{- range $i, $entry := $filebrowse.paths -}}
-{{- $paths = append $paths (dict "dataset" $entry.dataset "path" $entry.path "tokenFile" (printf "filebrowse-%d" $i)) -}}
+{{- $path := dict "dataset" $entry.dataset "path" $entry.path "tokenFile" (printf "filebrowse-%d" $i) -}}
+{{- with $entry.nodeset -}}
+{{- $_ := set $path "nodeset" . -}}
+{{- end -}}
+{{- $paths = append $paths $path -}}
 {{- end -}}
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
