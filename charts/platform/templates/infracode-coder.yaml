@@ -56,14 +56,14 @@ roleRef:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: coder-postgres-secrets
+  name: coder-cnpg-secrets
   namespace: {{ .Values.coder.namespace }}
 spec:
   secretStoreRef:
     name: {{ .Values.coder.secretStore.secretStoreName }}
     kind: {{ .Values.coder.secretStore.secretStoreKind }}
   target:
-    name: coder-postgres-secrets
+    name: coder-cnpg-secrets
     template:
       engineVersion: v2
       data:
@@ -116,7 +116,7 @@ spec:
             - name: CODER_PG_CONNECTION_URL
               valueFrom:
                 secretKeyRef:
-                  name: coder-postgres-secrets
+                  name: coder-cnpg-secrets
                   key: url
             {{- with .Values.coder.env }}
             {{- tpl (toYaml .) $ | nindent 12 }}

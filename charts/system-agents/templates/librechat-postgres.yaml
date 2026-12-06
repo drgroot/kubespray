@@ -46,3 +46,17 @@ spec:
             remoteRef:
               key: dynamic/s3-db-backups
               property: rclone
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ .Values.librechat.postgres.secretName }}
+spec:
+  secretStoreRef:
+    name: vault
+    kind: ClusterSecretStore
+  target:
+    name: {{ .Values.librechat.postgres.secretName }}
+  dataFrom:
+    - extract:
+        key: dynamic/postgres-cnpg-app-librechat

@@ -128,16 +128,16 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: immich-postgres-secrets
+  name: immich-cnpg-secrets
 spec:
   refreshInterval: 1h
   secretStoreRef:
     name: vault
     kind: ClusterSecretStore
   target:
-    name: immich-postgres-secrets
+    name: immich-cnpg-secrets
     creationPolicy: Owner
     deletionPolicy: Retain
   dataFrom:
     - extract:
-        key: dynamic/postgres-server-immich
+        key: dynamic/postgres-cnpg-app-immich

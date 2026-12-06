@@ -5,13 +5,13 @@
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: litellm-secrets
+  name: litellm-cnpg-secrets
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
     name: vault
   target:
-    name: litellm-secrets
+    name: litellm-cnpg-secrets
   data:
     - secretKey: OMLX_API_KEY
       remoteRef:
@@ -27,7 +27,7 @@ spec:
         property: client-secret-litellm
     - secretKey: DATABASE_URL
       remoteRef:
-        key: dynamic/postgres-app-litellm
+        key: dynamic/postgres-cnpg-app-litellm
         property: url
 ---
 apiVersion: generators.external-secrets.io/v1alpha1
@@ -162,7 +162,7 @@ metadata:
   name: litellm
   annotations:
     configmap.reloader.stakater.com/reload: litellm-config
-    secret.reloader.stakater.com/reload: litellm-secrets,litellm-master-key
+    secret.reloader.stakater.com/reload: litellm-cnpg-secrets,litellm-master-key
 spec:
   replicas: 1
   {{- if $chatGPTAuth.enabled }}
@@ -191,7 +191,7 @@ spec:
               containerPort: 4000
           envFrom:
             - secretRef:
-                name: litellm-secrets
+                name: litellm-cnpg-secrets
             - secretRef:
                 name: litellm-master-key
           env:

@@ -3,13 +3,13 @@
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: authelia-database
+  name: authelia-cnpg-database
 spec:
   secretStoreRef:
     name: vault
     kind: ClusterSecretStore
   target:
-    name: authelia-database
+    name: authelia-cnpg-database
   data:
     - secretKey: password
       remoteRef:
@@ -208,11 +208,11 @@ spec:
               path: db-secret
             postgres:
               enabled: true
-              address: tcp://db.{{ .Release.Namespace }}.svc.cluster.local:5432
+              address: tcp://{{ .Values.postgres.name }}-rw.{{ .Release.Namespace }}.svc.cluster.local:5432
               database: db_authelia
               username: authelia
               password:
-                secret_name: authelia-database
+                secret_name: authelia-cnpg-database
                 path: password
 
           notifier:
@@ -352,7 +352,7 @@ spec:
 
         secret:
           additionalSecrets:
-            authelia-database:
+            authelia-cnpg-database:
               items:
                 - key: password
                   path: password

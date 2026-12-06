@@ -97,36 +97,36 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: sure-postgres-secrets
+  name: sure-cnpg-secrets
 spec:
   refreshInterval: 1h
   secretStoreRef:
     name: vault
     kind: ClusterSecretStore
   target:
-    name: sure-postgres-secrets
+    name: sure-cnpg-secrets
     creationPolicy: Owner
     deletionPolicy: Retain
   data:
     - secretKey: DB_HOST
       remoteRef:
-        key: dynamic/postgres-app-sure
+        key: dynamic/postgres-cnpg-app-sure
         property: hostname
     - secretKey: DB_PORT
       remoteRef:
-        key: dynamic/postgres-app-sure
+        key: dynamic/postgres-cnpg-app-sure
         property: port
     - secretKey: POSTGRES_USER
       remoteRef:
-        key: dynamic/postgres-app-sure
+        key: dynamic/postgres-cnpg-app-sure
         property: username
     - secretKey: POSTGRES_PASSWORD
       remoteRef:
-        key: dynamic/postgres-app-sure
+        key: dynamic/postgres-cnpg-app-sure
         property: password
     - secretKey: POSTGRES_DB
       remoteRef:
-        key: dynamic/postgres-app-sure
+        key: dynamic/postgres-cnpg-app-sure
         property: database
 ---
 apiVersion: gateway.networking.k8s.io/v1

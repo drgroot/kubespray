@@ -1,7 +1,7 @@
 {{- $host := printf "cognee.%s" .Values.domains.external -}}
 {{- $connections := dict
   "dynamic/cognee-litellm" (dict "LITELLM_API_KEY" "api-key" "LITELLM_URL" "model-endpoint")
-  "dynamic/cognee-pgvector" (dict "DB_HOST" "hostname" "DB_PORT" "port" "DB_NAME" "database" "DB_USERNAME" "username" "DB_PASSWORD" "password")
+  "dynamic/postgres-cnpg-app-cognee" (dict "DB_HOST" "hostname" "DB_PORT" "port" "DB_NAME" "database" "DB_USERNAME" "username" "DB_PASSWORD" "password")
   "dynamic/s3-cognee" (dict "AWS_ACCESS_KEY_ID" "accesskey" "AWS_SECRET_ACCESS_KEY" "secretkey" "AWS_REGION" "region" "STORAGE_BUCKET_NAME" "bucket")
   "dynamic/minio-root" (dict "AWS_ENDPOINT_URL" "internal-url")
 -}}
@@ -9,7 +9,7 @@
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: cognee-connections
+  name: cognee-cnpg-connections
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
@@ -82,7 +82,7 @@ kind: Deployment
 metadata:
   name: cognee
   annotations:
-    secret.reloader.stakater.com/reload: cognee-connections
+    secret.reloader.stakater.com/reload: cognee-cnpg-connections
 spec:
   replicas: 1
   strategy:
@@ -154,7 +154,7 @@ spec:
               containerPort: 8000
           envFrom:
             - secretRef:
-                name: cognee-connections
+                name: cognee-cnpg-connections
             - secretRef:
                 name: cognee-auth
           env:
