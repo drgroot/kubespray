@@ -58,8 +58,9 @@ spec:
             - name: cluster-docker-secrets
           containers:
             - name: sync
-              image: {{ $filebrowse.image | quote }}
+              image: {{ .Values.cognee.pipelines.image | quote }}
               imagePullPolicy: Always
+              args: [/app/filebrowse.py]
               securityContext:
                 runAsNonRoot: true
                 runAsUser: 1000
