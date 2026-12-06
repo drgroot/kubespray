@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
@@ -152,6 +153,14 @@ def document_content(browser, source, path, kind):
     return f"FileBrowser: {identity}\n\n{content}".encode()
 
 
+def upload_filename(source, path):
+    identity = json.dumps([source, str(path)], ensure_ascii=False).encode()
+    path_hash = hashlib.sha256(identity).hexdigest()
+    # Keep the name flat for Cognee and retain uniqueness when the label is truncated.
+    label = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{source}/{str(path).lstrip('/')}")
+    return f"{label[:170]}-{path_hash}.txt"
+
+
 def sync_document(cognee, dataset_id, source, path, entry, existing):
     browser, kind = entry
     content = document_content(browser, source, path, kind)
@@ -159,7 +168,7 @@ def sync_document(cognee, dataset_id, source, path, entry, existing):
     if existing and existing.get("contentHash") == digest:
         return "unchanged", existing["id"]
 
-    filename = f"{path.name.encode()[:240].decode(errors='ignore')}.txt"
+    filename = upload_filename(source, path)
     files = {"data": (filename, content, "text/plain")}
     if existing:
         data_id = str(UUID(existing["id"]))
