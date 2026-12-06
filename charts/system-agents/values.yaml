@@ -70,7 +70,7 @@ cognee:
     sessionMemory:
       enabled: true
       schedule: "*/45 * * * *"
-      existingSecret: cognee-session-memory
+      librechatUserId: "6b0c55de1f0bac91245a38b7"
 
     improve:
       enabled: true
