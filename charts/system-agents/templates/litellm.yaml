@@ -99,7 +99,7 @@ data:
       {{- range .Values.litellm.omlx.models }}
       - model_name: {{ .name | quote }}
         litellm_params:
-          model: {{ printf "openai/%s" .upstream | quote }}
+          model: {{ printf "%s/%s" (.provider | default "openai") .upstream | quote }}
           api_base: {{ $.Values.litellm.omlx.apiBase | quote }}
           api_key: os.environ/OMLX_API_KEY
           order: 1

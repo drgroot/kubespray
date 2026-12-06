@@ -8,7 +8,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY api.py extract.py filebrowse.py session_memory.py ./
+COPY api.py extract.py filebrowse.py improve.py session_memory.py ./
 
 USER 1000:1000
 ENTRYPOINT ["python", "-u"]

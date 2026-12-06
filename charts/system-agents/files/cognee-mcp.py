@@ -49,31 +49,26 @@ async def remember(
     text: MemoryText,
     session_id: Annotated[
         str,
-        Field(description="Cognee session ID. LibreChat supplies its conversation ID automatically."),
+        Field(description="LibreChat conversation ID. LibreChat supplies it automatically."),
     ] | None = None,
 ):
     """Save a fact or preference to Cognee session memory."""
     conversation_id = get_http_headers().get("x-cognee-conversation-id", "").strip()
     if conversation_id:
         try:
-            session_id = str(UUID(conversation_id))
+            conversation_id = str(UUID(conversation_id))
         except ValueError:
-            pass
-    session_id = (session_id or "").strip()
-    if not session_id:
-        raise ToolError("A conversation or session ID is required to save session memory.")
+            conversation_id = ""
+    conversation_id = conversation_id or (session_id or "").strip()
+    if not conversation_id:
+        raise ToolError("A conversation ID is required to save session memory.")
 
-    # Cognee's plain-text HTTP endpoint requires a dataset. A QA entry with an
-    # empty question matches the SDK's plain-text session memory representation.
-    saved = result(await post(
-        "/api/v1/remember/entry",
-        json={
-            "entry": {"type": "qa", "question": "", "answer": text},
-            "session_id": session_id,
-            "self_improvement": False,
-        },
-    ))
-    if saved.get("status") != "session_stored":
+    saved = result(await post("/api/v1/remember/entry", json={
+        "entry": {"type": "qa", "question": "", "answer": text, "context": "LibreChat manual remember"},
+        "session_id": f"{conversation_id.removesuffix('-manual')}-manual",
+        "self_improvement": False,
+    }))
+    if saved.get("status") != "session_stored" or not saved.get("entry_id"):
         raise ToolError("Cognee did not confirm that the session memory was saved.")
     return saved
 
