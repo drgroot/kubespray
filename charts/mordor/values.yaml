@@ -79,36 +79,6 @@ crossplane:
         - key: output
           value: 'onprem/{{ .Values.comfyuiModelSync.secretPath }}'
 
-    postgres-sure:
-      enabled: true
-      type: postgres
-      provider: db
-      name: sure
-      vars:
-        - key: input
-          value: onprem/dynamic/postgres
-        - key: credentialpath
-          value: onprem/dynamic/postgres-app-creds
-        - key: passwordkey
-          value: sure
-        - key: output
-          value: onprem/dynamic/postgres-app-sure
-
-    postgres-bitwarden:
-      enabled: true
-      type: postgres
-      provider: db
-      name: bitwarden
-      vars:
-        - key: input
-          value: onprem/dynamic/postgres
-        - key: credentialpath
-          value: onprem/dynamic/postgres-app-creds
-        - key: passwordkey
-          value: bitwarden
-        - key: output
-          value: onprem/dynamic/postgres-app-bitwarden
-
     postgres-cnpg-affine:
       enabled: true
       type: postgres

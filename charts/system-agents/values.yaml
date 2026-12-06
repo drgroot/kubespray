@@ -85,21 +85,6 @@ cognee:
 crossplane:
   enabled: true
   iac:
-    postgres-litellm:
-      enabled: true
-      type: postgres
-      provider: db
-      name: litellm
-      vars:
-        - key: input
-          value: onprem/dynamic/postgres
-        - key: credentialpath
-          value: onprem/dynamic/postgres-app-creds
-        - key: passwordkey
-          value: litellm
-        - key: output
-          value: onprem/dynamic/postgres-app-litellm
-
     librechat-models:
       enabled: true
       type: model
@@ -140,23 +125,6 @@ crossplane:
           value: onprem/dynamic/minio-root
         - key: output
           value: onprem/dynamic/s3-cognee
-
-    cognee-pgvector:
-      enabled: true
-      type: postgres
-      provider: db
-      name: cognee
-      vars:
-        - key: input
-          value: onprem/dynamic/librechat-postgres-admin
-        - key: credentialpath
-          value: onprem/dynamic/postgres-app-creds
-        - key: passwordkey
-          value: cognee
-        - key: output
-          value: onprem/dynamic/cognee-pgvector
-        - key: enable_pgvector
-          value: "true"
 
     postgres-cnpg-cognee:
       enabled: true
