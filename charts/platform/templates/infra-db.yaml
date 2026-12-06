@@ -77,3 +77,188 @@ spec:
             remoteRef:
               key: dynamic/s3-db-backups
               property: rclone
+{{- if .Values.postgres.enabled }}
+{{- $postgres := .Values.postgres }}
+{{- $name := $postgres.name }}
+{{- $credentials := printf "%s-credentials" $name }}
+{{- $hostname := printf "%s-rw.%s.svc.cluster.local" $name .Release.Namespace }}
+{{- $image := printf "%s/%s:%s" $postgres.image.registry $postgres.image.repository $postgres.image.tag }}
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: {{ $credentials }}
+spec:
+  {{- toYaml $postgres.credentials.password | nindent 2 }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $credentials }}
+spec:
+  {{- if $postgres.credentials.passwordRefreshHours }}
+  refreshPolicy: Periodic
+  refreshInterval: {{ printf "%vh" $postgres.credentials.passwordRefreshHours | quote }}
+  {{- else }}
+  refreshPolicy: CreatedOnce
+  {{- end }}
+  target:
+    name: {{ $credentials }}
+    template:
+      engineVersion: v2
+      type: kubernetes.io/basic-auth
+      metadata:
+        labels:
+          cnpg.io/reload: "true"
+      data:
+        hostname: {{ $hostname | quote }}
+        port: "5432"
+        username: postgres
+        password: '{{ `{{ .password }}` }}'
+        database: postgres
+        url: 'postgres://postgres:{{ `{{ .password | urlquery }}` }}@{{ $hostname }}:5432/postgres'
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: {{ $credentials }}
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: {{ $credentials }}
+spec:
+  updatePolicy: Replace
+  deletionPolicy: None
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: {{ $postgres.pushSecret.secretStore.name }}
+      kind: {{ $postgres.pushSecret.secretStore.kind }}
+  selector:
+    secret:
+      name: {{ $credentials }}
+  data:
+    {{- range $key := list "hostname" "port" "username" "password" "database" "url" }}
+    - match:
+        secretKey: {{ $key }}
+        remoteRef:
+          remoteKey: {{ $postgres.pushSecret.pushKey }}
+          property: {{ $key }}
+    {{- end }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $name }}
+spec:
+  instances: {{ $postgres.replicas }}
+  imageName: {{ $image | quote }}
+  enableSuperuserAccess: true
+  superuserSecret:
+    name: {{ $credentials }}
+  storage:
+    size: {{ $postgres.storageSize | quote }}
+    storageClass: {{ $postgres.storageClass | quote }}
+  resources:
+    {{- toYaml $postgres.resources | nindent 4 }}
+  postgresql:
+    parameters:
+      {{- range $setting, $value := $postgres.configuration }}
+      {{ $setting }}: {{ $value | toString | quote }}
+      {{- end }}
+    {{- with $postgres.sharedPreloadLibraries }}
+    shared_preload_libraries:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with $postgres.extensions }}
+    extensions:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $name }}-rclone
+spec:
+  secretStoreRef:
+    name: {{ $postgres.backup.secretStore.name }}
+    kind: {{ $postgres.backup.secretStore.type }}
+  target:
+    name: {{ $name }}-rclone
+  data:
+    - secretKey: rclone.conf
+      remoteRef:
+        key: {{ $postgres.backup.rclone.remoteRef.key }}
+        property: {{ $postgres.backup.rclone.remoteRef.property }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}-backup
+spec:
+  schedule: {{ $postgres.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 1
+  successfulJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          {{- with $postgres.backup.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          initContainers:
+            - name: dump
+              image: {{ $image | quote }}
+              env:
+                - name: PGHOST
+                  value: {{ $hostname | quote }}
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $credentials }}
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $credentials }}
+                      key: password
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  databases=$(psql -XAt --dbname=postgres --command \
+                    "SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn ORDER BY datname")
+                  while IFS= read -r database; do
+                    [ -n "$database" ] || continue
+                    pg_dump --dbname="$database" --format=custom --file="/backup/${database}.pgdump"
+                  done <<EOF
+                  $databases
+                  EOF
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+          containers:
+            - name: rclone
+              image: {{ $postgres.backup.image | quote }}
+              args:
+                - copy
+                - --config=/config/rclone/rclone.conf
+                - /backup
+                - s3:postgres/{{ $name }}
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: rclone-config
+                  mountPath: /config/rclone
+                  readOnly: true
+          volumes:
+            - name: backup
+              emptyDir: {}
+            - name: rclone-config
+              secret:
+                secretName: {{ $name }}-rclone
+{{- end }}

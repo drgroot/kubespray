@@ -17,6 +17,76 @@ versions:
   # https://github.com/pgsty/silo/releases/tag/RELEASE.2026-09-16T00-00-00Z
   minio: RELEASE.2026-11-12T00-00-00Z
 
+postgres:
+  enabled: true
+  # Stage the CNPG cluster alongside the legacy db application before cutover.
+  name: db-cnpg
+  storageClass: thorin-fast
+  storageSize: 20Gi
+  replicas: 1
+
+  image:
+    registry: ghcr.io
+    repository: cloudnative-pg/postgresql
+    tag: 18.7-standard-trixie
+
+  sharedPreloadLibraries:
+    - vchord.so
+
+  extensions:
+    - name: vchord
+      image:
+        reference: ghcr.io/tensorchord/vchord-scratch:pg18-v1.1.1
+      dynamic_library_path:
+        - /usr/lib/postgresql/18/lib
+      extension_control_path:
+        - /usr/share/postgresql/18/
+
+  configuration:
+    shared_buffers: 1024MB
+    effective_cache_size: 3GB
+    maintenance_work_mem: 128MB
+    work_mem: 4MB
+    effective_io_concurrency: 32
+    random_page_cost: 1.5
+    max_wal_size: 2GB
+    checkpoint_completion_target: 0.9
+
+  backup:
+    image: dockerhub.yusufali.ca/rclone/rclone:latest
+    imagePullSecrets:
+      - name: cluster-docker-secrets
+    schedule: "0 0 * * *"
+    secretStore:
+      name: vault
+      type: ClusterSecretStore
+    rclone:
+      remoteRef:
+        key: dynamic/s3-db-backups
+        property: rclone
+
+  resources:
+    requests:
+      cpu: "2"
+      memory: 4Gi
+    limits:
+      memory: 4Gi
+
+  credentials:
+    # Regenerate and push the password every N hours; 0 keeps the generated password.
+    passwordRefreshHours: 50
+    password:
+      length: 32
+      digits: 8
+      symbols: 0
+      allowRepeat: true
+
+  pushSecret:
+    secretStore:
+      name: vault
+      kind: ClusterSecretStore
+    pushKey: dynamic/postgres-cnpg
+
 actionsVerions:
   python: 3.13
   vault: v2
@@ -770,6 +840,80 @@ crossplane:
           value: authelia
         - key: output
           value: onprem/dynamic/postgres-app-authelia
+
+    # Separate Crossplane state and credentials for the CNPG cutover.
+    postgres-cnpg-app-creds:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: postgres-cnpg-app
+      vars:
+        - key: input
+          value: onprem/dynamic/postgres-cnpg-app-creds
+        - key: properties
+          value: affine,authelia,bitwarden,coder,cognee,gitea,grafana,immich,librechat,litellm,postiz,postiz-temporal,sure
+        - key: value-types
+          value: password,password,password,password,password,password,password,password,password,password,password,password,password
+        - key: specialchars
+          value: no,no,no,no,no,no,no,no,no,no,no,no,no
+        - key: output
+          value: none
+
+    postgres-cnpg-authelia:
+      enabled: true
+      type: postgres
+      provider: db
+      name: authelia
+      vars:
+        - &cnpgAdminInput
+          key: input
+          value: 'onprem/{{ .Values.postgres.pushSecret.pushKey }}'
+        - &cnpgAppPasswords
+          key: credentialpath
+          value: onprem/dynamic/postgres-cnpg-app-creds
+        - key: passwordkey
+          value: authelia
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-authelia
+
+    postgres-cnpg-coder:
+      enabled: true
+      type: postgres
+      provider: db
+      name: coder
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: coder
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-coder
+
+    postgres-cnpg-gitea:
+      enabled: true
+      type: postgres
+      provider: db
+      name: gitea
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: gitea
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-gitea
+
+    postgres-cnpg-grafana:
+      enabled: true
+      type: postgres
+      provider: db
+      name: grafana
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: grafana
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-grafana
 
     gitea-keda-token:
       enabled: true
