@@ -33,7 +33,7 @@ jobs:
         env:
           COGNEE_API_KEY: ${{ steps.cognee.outputs.COGNEE_API_KEY }}
           COGNEE_HOSTNAME: ${{ steps.cognee.outputs.COGNEE_HOSTNAME }}
-          DATASET: homelab
+          DATASET: home
         run: |
           set -euo pipefail
           : "${COGNEE_API_KEY:?Missing Cognee API key}"

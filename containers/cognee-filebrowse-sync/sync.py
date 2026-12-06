@@ -91,7 +91,7 @@ def root_listing(browser, source, root):
     raise ValueError(f"Could not verify the missing FileBrowser directory {root}")
 
 
-def inventory(browser, source, root):
+def inventory(browser, source, root, nodeset):
     pending = [(root, root_listing(browser, source, root))]
     files = {}
     while pending:
@@ -105,7 +105,7 @@ def inventory(browser, source, root):
                 continue
             kind = extraction_type(path.suffix.lower(), item.get("type"))
             if kind:
-                files[path] = (browser, kind)
+                files[path] = (browser, kind, nodeset)
     return files
 
 
@@ -162,18 +162,21 @@ def upload_filename(source, path):
 
 
 def sync_document(cognee, dataset_id, source, path, entry, existing):
-    browser, kind = entry
+    browser, kind, nodeset = entry
     content = document_content(browser, source, path, kind)
     digest = hashlib.md5(content, usedforsecurity=False).hexdigest()
-    if existing and existing.get("contentHash") == digest:
+    stored_nodeset = ((existing or {}).get("externalMetadata") or {}).get("node_set")
+    nodeset_changed = bool(nodeset) and stored_nodeset != [nodeset]
+    if existing and existing.get("contentHash") == digest and not nodeset_changed:
         return "unchanged", existing["id"]
 
     filename = upload_filename(source, path)
     files = {"data": (filename, content, "text/plain")}
+    form = {"node_set": nodeset} if nodeset_changed else {}
     if existing:
         data_id = str(UUID(existing["id"]))
         result = cognee.json(
-            "PATCH", "update", timeout=900, files=files,
+            "PATCH", "update", timeout=900, files=files, data=form,
             params={"dataset_id": dataset_id, "data_id": data_id},
         )
         if (result or {}).get("status") not in UPDATED:
@@ -183,7 +186,7 @@ def sync_document(cognee, dataset_id, source, path, entry, existing):
     metadata = {SOURCE_KEY: {"source": source, "path": str(path)}}
     result = cognee.json(
         "POST", "add", timeout=120, files=files,
-        data={"datasetId": dataset_id, "external_metadata": json.dumps([metadata])},
+        data={**form, "datasetId": dataset_id, "external_metadata": json.dumps([metadata])},
     )
     if (result or {}).get("status") not in COMPLETED or len(result.get("data_ids", [])) != 1:
         raise ValueError("Cognee did not confirm the addition")
@@ -212,8 +215,8 @@ def sync_dataset(cognee, name, source, roots):
     # Scan every root in this dataset before applying changes, so a partial
     # inventory cannot be interpreted as a batch of deletions.
     current = {}
-    for root, browser in roots.items():
-        current.update(inventory(browser, source, root))
+    for root, (browser, nodeset) in roots.items():
+        current.update(inventory(browser, source, root, nodeset))
 
     dataset_id = str(UUID(cognee.json("POST", "datasets", json={"name": name})["id"]))
     dataset = f"datasets/{dataset_id}"
@@ -259,18 +262,19 @@ def main():
         root = PurePosixPath("/" + raw_path.strip("/"))
         if not raw_path or ".." in root.parts or "\\" in raw_path or root in datasets[name]:
             raise ValueError(f"Invalid or duplicate FileBrowser root in {name}: {raw_path}")
-        datasets[name][root] = entry["tokenFile"]
+        datasets[name][root] = entry
 
     failed = False
     for name, roots in datasets.items():
         try:
-            browsers = {}
-            for root, token_file in roots.items():
-                token = (Path("/credentials") / token_file).read_text().strip()
+            configured_roots = {}
+            for root, entry in roots.items():
+                token = (Path("/credentials") / entry["tokenFile"]).read_text().strip()
                 if not token:
                     raise ValueError(f"Empty FileBrowser token for {root}")
-                browsers[root] = Api(os.environ["FILEBROWSER_API_URL"], {"Authorization": f"Bearer {token}"})
-            if not sync_dataset(cognee, name, source, browsers):
+                browser = Api(os.environ["FILEBROWSER_API_URL"], {"Authorization": f"Bearer {token}"})
+                configured_roots[root] = (browser, entry.get("nodeset"))
+            if not sync_dataset(cognee, name, source, configured_roots):
                 failed = True
         except Exception as error:
             logging.error("%s: %s", name, error)

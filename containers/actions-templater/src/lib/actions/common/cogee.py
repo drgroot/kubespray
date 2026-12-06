@@ -7,7 +7,7 @@ from src.com.repo.common import is_servc
 from src.lib.actions.steps.actions.vault import process_vault_secrets
 
 COGNEE_VAULT_PATH = "servc/data/iac/cognee"
-COGNEE_DATASET = "servc-code"
+COGNEE_DATASET = "servc"
 
 INDEX_REPOSITORY = r"""set -euo pipefail
 : "${COGNEE_API_KEY:?Missing Cognee API key}"
