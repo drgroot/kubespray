@@ -34,7 +34,7 @@ cognee:
   ui:
     image: docker.io/cognee/cognee-ui:1.6.12
   dns:
-    image: registry.k8s.io/coredns/coredns:v1.14.2
+    image: registry.k8s.io/coredns/coredns:v1.15.0
     clusterResolver: 169.254.25.10
     publicResolvers:
       - 1.1.1.1
