@@ -15,29 +15,29 @@ env:
   - name: POSTGRES_DB_USERNAME
     valueFrom:
       secretKeyRef:
-        name: bitwarden-postgres-secrets
+        name: bitwarden-cnpg-secrets
         key: username
   - name: POSTGRES_DB_PASSWORD
     valueFrom:
       secretKeyRef:
-        name: bitwarden-postgres-secrets
+        name: bitwarden-cnpg-secrets
         key: password
   - name: POSTGRES_DB_HOST
     valueFrom:
       secretKeyRef:
-        name: bitwarden-postgres-secrets
+        name: bitwarden-cnpg-secrets
         key: hostname
   - name: POSTGRES_DB_PORT
     value: "5432"
   - name: POSTGRES_DB_DATABASE
     valueFrom:
       secretKeyRef:
-        name: bitwarden-postgres-secrets
+        name: bitwarden-cnpg-secrets
         key: database
   - name: DATABASE_URL
     valueFrom:
       secretKeyRef:
-        name: bitwarden-postgres-secrets
+        name: bitwarden-cnpg-secrets
         key: url
   - name: SSO_ENABLED
     value: "true"

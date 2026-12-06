@@ -6,7 +6,7 @@ imagePullSecrets:
   - name: cluster-docker-secrets
 
 deploymentAnnotations:
-  secret.reloader.stakater.com/reload: redis-credentials,affine-config,affine-postgres-secrets,cluster-smtp-secrets
+  secret.reloader.stakater.com/reload: redis-credentials,affine-config,affine-cnpg-secrets,cluster-smtp-secrets
 
 service:
   ports:
@@ -24,7 +24,7 @@ env:
   - name: DATABASE_URL
     valueFrom:
       secretKeyRef:
-        name: affine-postgres-secrets
+        name: affine-cnpg-secrets
         key: url
   - name: REDIS_SERVER_HOST
     valueFrom:
@@ -120,7 +120,7 @@ initContainers:
       - name: DATABASE_URL
         valueFrom:
           secretKeyRef:
-            name: affine-postgres-secrets
+            name: affine-cnpg-secrets
             key: url
       - name: REDIS_SERVER_HOST
         valueFrom:

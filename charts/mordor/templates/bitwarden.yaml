@@ -170,19 +170,19 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: bitwarden-postgres-secrets
+  name: bitwarden-cnpg-secrets
 spec:
   refreshInterval: 1h
   secretStoreRef:
     name: vault
     kind: ClusterSecretStore
   target:
-    name: bitwarden-postgres-secrets
+    name: bitwarden-cnpg-secrets
     creationPolicy: Owner
     deletionPolicy: Retain
   data:
     - remoteRef:
-        key: dynamic/postgres-app-bitwarden
+        key: dynamic/postgres-cnpg-app-bitwarden
         property: password
         conversionStrategy: Default
         decodingStrategy: None
@@ -190,7 +190,7 @@ spec:
         nullBytePolicy: Ignore
       secretKey: password
     - remoteRef:
-        key: dynamic/postgres-app-bitwarden
+        key: dynamic/postgres-cnpg-app-bitwarden
         property: username
         conversionStrategy: Default
         decodingStrategy: None
@@ -198,7 +198,7 @@ spec:
         nullBytePolicy: Ignore
       secretKey: username
     - remoteRef:
-        key: dynamic/postgres-app-bitwarden
+        key: dynamic/postgres-cnpg-app-bitwarden
         property: schema
         conversionStrategy: Default
         decodingStrategy: None
@@ -206,7 +206,7 @@ spec:
         nullBytePolicy: Ignore
       secretKey: schema
     - remoteRef:
-        key: dynamic/postgres-app-bitwarden
+        key: dynamic/postgres-cnpg-app-bitwarden
         property: hostname
         conversionStrategy: Default
         decodingStrategy: None
@@ -214,7 +214,7 @@ spec:
         nullBytePolicy: Ignore
       secretKey: hostname
     - remoteRef:
-        key: dynamic/postgres-app-bitwarden
+        key: dynamic/postgres-cnpg-app-bitwarden
         property: url
         conversionStrategy: Default
         decodingStrategy: None
@@ -222,7 +222,7 @@ spec:
         nullBytePolicy: Ignore
       secretKey: url
     - remoteRef:
-        key: dynamic/postgres-app-bitwarden
+        key: dynamic/postgres-cnpg-app-bitwarden
         property: database
         conversionStrategy: Default
         decodingStrategy: None

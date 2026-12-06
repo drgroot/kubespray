@@ -198,16 +198,16 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: affine-postgres-secrets
+  name: affine-cnpg-secrets
 spec:
   refreshInterval: 1h
   secretStoreRef:
     name: vault
     kind: ClusterSecretStore
   target:
-    name: affine-postgres-secrets
+    name: affine-cnpg-secrets
     creationPolicy: Owner
     deletionPolicy: Retain
   dataFrom:
     - extract:
-        key: dynamic/postgres-server-affine
+        key: dynamic/postgres-cnpg-app-affine

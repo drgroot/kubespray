@@ -200,7 +200,7 @@ spec:
       sectionName: postgres
   rules:
     - backendRefs:
-        - name: db
+        - name: {{ .Values.postgres.name }}-rw
           namespace: kube-platform
           port: 5432
 ---

@@ -2,7 +2,7 @@
 {{- $url := printf "https://%s" $host -}}
 {{- $sureHost := printf "sure.%s" .Values.domains.external -}}
 {{- $coderHost := printf "coder.%s" .Values.domains.external -}}
-{{- $dbCredentials := printf "%s-credentials" .Values.librechat.postgres.name -}}
+{{- $dbCredentials := .Values.librechat.postgres.secretName -}}
 {{- $inputLimits := dict -}}
 {{- if .Values.litellm.chatgpt.authPersistence.enabled -}}
   {{- range $model, $limit := .Values.litellm.chatgpt.maxInputTokens -}}

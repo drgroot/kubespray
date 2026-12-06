@@ -17,13 +17,13 @@ podSecurityContext:
   fsGroup: 1000
 
 deploymentAnnotations:
-  secret.reloader.stakater.com/reload: sure-secrets,sure-s3-secrets,sure-postgres-secrets,cluster-smtp-secrets
+  secret.reloader.stakater.com/reload: sure-secrets,sure-s3-secrets,sure-cnpg-secrets,cluster-smtp-secrets
 
 envFrom: &sure-env-from
   - secretRef:
       name: sure-secrets
   - secretRef:
-      name: sure-postgres-secrets
+      name: sure-cnpg-secrets
   - secretRef:
       name: sure-s3-secrets
   - secretRef:

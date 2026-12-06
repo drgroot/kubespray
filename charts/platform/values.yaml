@@ -1107,7 +1107,7 @@ authelia:
     - media
   enabled: true
   database:
-    remoteKey: dynamic/postgres-app-authelia
+    remoteKey: dynamic/postgres-cnpg-app-authelia
 
   secrets:
     remoteKey: vendor/selfhosted-app-tokens
@@ -2105,7 +2105,7 @@ secretSync:
     input:
       kind: ClusterSecretStore
       name: vault
-      path: dynamic/postgres-app-coder
+      path: dynamic/postgres-cnpg-app-coder
       properties:
         - url
     output:
@@ -2179,5 +2179,5 @@ coder:
   secretStore:
     secretStoreName: vault
     secretStoreKind: ClusterSecretStore
-    remoteRef: dynamic/postgres-app-coder
+    remoteRef: dynamic/postgres-cnpg-app-coder
     property: url

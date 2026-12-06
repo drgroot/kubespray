@@ -106,36 +106,36 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: gitea-postgres-secrets
+  name: gitea-cnpg-secrets
 spec:
   secretStoreRef:
     name: vault
     kind: ClusterSecretStore
   target:
-    name: gitea-postgres-secrets
+    name: gitea-cnpg-secrets
   data:
     - remoteRef:
-        key: dynamic/postgres-app-gitea
+        key: dynamic/postgres-cnpg-app-gitea
         property: url
       secretKey: url
     - remoteRef:
-        key: dynamic/postgres-app-gitea
+        key: dynamic/postgres-cnpg-app-gitea
         property: password
       secretKey: password
     - remoteRef:
-        key: dynamic/postgres-app-gitea
+        key: dynamic/postgres-cnpg-app-gitea
         property: username
       secretKey: username
     - remoteRef:
-        key: dynamic/postgres-app-gitea
+        key: dynamic/postgres-cnpg-app-gitea
         property: schema
       secretKey: schema
     - remoteRef:
-        key: dynamic/postgres-app-gitea
+        key: dynamic/postgres-cnpg-app-gitea
         property: hostname
       secretKey: hostname
     - remoteRef:
-        key: dynamic/postgres-app-gitea
+        key: dynamic/postgres-cnpg-app-gitea
         property: database
       secretKey: database
 ---
@@ -231,27 +231,27 @@ spec:
             - name: GITEA__DATABASE__HOST
               valueFrom:
                 secretKeyRef:
-                  name: gitea-postgres-secrets
+                  name: gitea-cnpg-secrets
                   key: hostname
             - name: GITEA__DATABASE__NAME
               valueFrom:
                 secretKeyRef:
-                  name: gitea-postgres-secrets
+                  name: gitea-cnpg-secrets
                   key: database
             - name: GITEA__DATABASE__SCHEMA
               valueFrom:
                 secretKeyRef:
-                  name: gitea-postgres-secrets
+                  name: gitea-cnpg-secrets
                   key: schema
             - name: GITEA__DATABASE__USER
               valueFrom:
                 secretKeyRef:
-                  name: gitea-postgres-secrets
+                  name: gitea-cnpg-secrets
                   key: username
             - name: GITEA__DATABASE__PASSWD
               valueFrom:
                 secretKeyRef:
-                  name: gitea-postgres-secrets
+                  name: gitea-cnpg-secrets
                   key: password
 
             - name: GITEA__MAILER__SMTP_ADDR

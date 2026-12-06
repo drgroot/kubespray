@@ -7,7 +7,7 @@
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: cognee-affine-sync
+  name: cognee-affine-cnpg-sync
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
@@ -15,7 +15,7 @@ spec:
   data:
     - secretKey: database-url
       remoteRef:
-        key: dynamic/postgres-server-affine
+        key: dynamic/postgres-cnpg-app-affine
         property: url
     {{- range $i, $workspace := $affine.workspaces }}
     - secretKey: mcp-{{ $i }}
@@ -70,7 +70,7 @@ spec:
                 - name: DATABASE_URL
                   valueFrom:
                     secretKeyRef:
-                      name: cognee-affine-sync
+                      name: cognee-affine-cnpg-sync
                       key: database-url
                 - name: COGNEE_API_KEY
                   valueFrom:
@@ -102,7 +102,7 @@ spec:
                 name: cognee-affine-sync
             - name: credentials
               secret:
-                secretName: cognee-affine-sync
+                secretName: cognee-affine-cnpg-sync
                 items:
                   {{- range $i, $_ := $affine.workspaces }}
                   - key: mcp-{{ $i }}
