@@ -117,8 +117,7 @@ data:
       {{- end }}
       {{- if $chatGPTAuth.enabled }}
       {{- range $model := .Values.litellm.chatgpt.models }}
-      {{- range $name := list (printf "codex-%s" $model) $model }}
-      - model_name: {{ $name | quote }}
+      - model_name: {{ printf "codex-%s" $model | quote }}
         litellm_params:
           model: {{ printf "chatgpt/%s" $model | quote }}
           order: 2
@@ -127,7 +126,6 @@ data:
           {{- with index $.Values.litellm.chatgpt.maxInputTokens $model }}
           max_input_tokens: {{ . }}
           {{- end }}
-      {{- end }}
       {{- end }}
       {{- range $model := .Values.litellm.chatgpt.imageModels }}
       - model_name: {{ $model | quote }}
