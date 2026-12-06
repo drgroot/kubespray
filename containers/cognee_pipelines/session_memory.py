@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import sys
@@ -6,13 +7,23 @@ from urllib.parse import quote
 
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
+from redis import Redis
+from redis.exceptions import RedisError
 from requests import RequestException
 
 from api import Api
 
 
 MESSAGE_MARKER = "LibreChat messageId: "
+STAGED_NOTE = "LibreChat manual remember"
+COPIED_NOTE_PREFIX = "LibreChat manual remember: "
 MESSAGE_FIELDS = {"messageId": 1, "sender": 1, "text": 1, "content": 1, "createdAt": 1}
+DATASET_TOPICS = {
+    "servc": "Serv-C business, Modlin, MMM, or Serv-C Gitea repositories",
+    "home": "Kubespray, homelab, Sonarr, Radarr, Plex, SABnzbd, movies, TV shows, or home finances in Sure",
+    "islam": "Islamic knowledge, hadith, Quran, or tafsirs",
+    "other": "Anything outside the other topics",
+}
 
 
 def message_text(message):
@@ -27,9 +38,9 @@ def message_text(message):
     )
 
 
-def pending_filter(messages, conversation, session):
+def pending_filter(messages, conversation, entries):
     has_checkpoint = False
-    for entry in reversed(session["qas"] if session else []):
+    for entry in reversed(entries):
         context = entry.get("context") or ""
         if context.startswith(MESSAGE_MARKER):
             has_checkpoint = True
@@ -45,16 +56,85 @@ def pending_filter(messages, conversation, session):
     return conversation
 
 
-def sync_conversation(cognee, owner_id, messages, librechat_user_id, conversation_id):
+def classify_dataset(decisions, cognee, messages, conversation):
+    recent = list(messages.find({**conversation, "sender": "User"}, MESSAGE_FIELDS)
+                  .sort([("createdAt", -1), ("_id", -1)]).limit(6))
+    state = "\n".join(message_text(message)[:400] for message in reversed(recent)).strip()
+    if not state:
+        return None
+
+    answer = decisions.json("POST", "systemone", timeout=90, json={
+        "model": "openjev-4b",
+        "state": state,
+        "questions": {"dataset": {
+            "type": "choice",
+            "instructions": "Choose the primary topic of the conversation. Use other if none fits.",
+            "criteria": DATASET_TOPICS,
+        }},
+    })
+    choice = answer["answers"]["dataset"]["choice"]
+    if choice == "other":
+        return None
+    if choice not in DATASET_TOPICS:
+        raise ValueError("OpenJev returned an unknown dataset category")
+    matches = [dataset["id"] for dataset in cognee.json("GET", "datasets") if dataset["name"] == choice]
+    if len(matches) != 1:
+        raise ValueError(f"The selected Cognee dataset {choice!r} is missing or ambiguous")
+    return matches[0]
+
+
+def cached_entries(cache, owner_id, session_id):
+    # The HTTP session response includes only the last 20 entries.
+    return [json.loads(raw) for raw in cache.lrange(f"agent_sessions:{owner_id}:{session_id}", 0, -1)]
+
+
+def store_entry(cognee, lock, session_id, entry, dataset_id=None):
+    lock.reacquire()
+    payload = {"entry": entry, "session_id": session_id, "self_improvement": False}
+    if dataset_id is not None:
+        payload["dataset_id"] = dataset_id
+    result = cognee.json("POST", "remember/entry", timeout=120, json=payload)
+    if not result or result.get("status") != "session_stored" or not result.get("entry_id"):
+        raise ValueError("Cognee did not confirm the session entry")
+
+
+def copy_staged_notes(cognee, cache, lock, owner_id, conversation_id, entries):
+    staging_id = f"{conversation_id}-manual"
+    staged = cached_entries(cache, owner_id, staging_id)
+    saved_contexts = {entry.get("context") for entry in entries}
+    copied = 0
+    for note in staged:
+        if note.get("context") != STAGED_NOTE:
+            continue
+        context = f"{COPIED_NOTE_PREFIX}{note['qa_id']}"
+        if context in saved_contexts:
+            continue
+        entry = {"type": "qa", "question": "", "answer": note["answer"], "context": context, "time": note["time"]}
+        store_entry(cognee, lock, conversation_id, entry)
+        saved_contexts.add(context)
+        copied += 1
+    return copied
+
+
+def sync_conversation(cognee, decisions, cache, owner_id, messages, librechat_user_id, conversation_id):
     conversation = {"user": librechat_user_id, "conversationId": conversation_id}
     if messages.find_one({**conversation, "sender": "User"}, {"_id": 1}) is None:
-        return 0
+        return 0, 0
 
+    lock_key = f"cognee-librechat-sync:{owner_id}:{conversation_id}"
+    with cache.lock(lock_key, timeout=300, blocking_timeout=10) as lock:
+        return sync_locked_conversation(cognee, decisions, cache, lock, owner_id, messages, conversation)
+
+
+def sync_locked_conversation(cognee, decisions, cache, lock, owner_id, messages, conversation):
+    conversation_id = conversation["conversationId"]
     session = cognee.json("GET", f"sessions/{quote(conversation_id, safe='')}", missing_ok=True)
     if session is not None and session["user_id"] != owner_id:
         raise ValueError("Cognee returned a session belonging to another user")
 
-    query = pending_filter(messages, conversation, session)
+    bound = bool(session and session.get("dataset_id"))
+    entries = cached_entries(cache, owner_id, conversation_id)
+    query = pending_filter(messages, conversation, entries)
     imported = 0
     with messages.find(query, MESSAGE_FIELDS).sort([("createdAt", 1), ("_id", 1)]) as pending:
         for message in pending:
@@ -69,33 +149,35 @@ def sync_conversation(cognee, owner_id, messages, librechat_user_id, conversatio
                 "context": f"{MESSAGE_MARKER}{message['messageId']}",
                 "time": message["createdAt"].isoformat(),
             }
-            result = cognee.json("POST", "remember/entry", timeout=120, json={
-                "entry": entry,
-                "session_id": conversation_id,
-                "self_improvement": False,
-            })
-            if not result or result.get("status") != "session_stored" or not result.get("entry_id"):
-                raise ValueError("Cognee did not confirm the session entry")
+            dataset_id = None if bound else classify_dataset(decisions, cognee, messages, conversation)
+            store_entry(cognee, lock, conversation_id, entry, dataset_id)
+            bound = True
             imported += 1
-    return imported
+    copied = copy_staged_notes(cognee, cache, lock, owner_id, conversation_id, entries) if bound else 0
+    return imported, copied
 
 
-def sync_sessions(cognee, database, librechat_user_id, cutoff):
+def sync_sessions(cognee, decisions, cache, database, librechat_user_id, cutoff):
     owner_id = cognee.json("GET", "users/me")["id"]
     conversations = database.conversations.find(
         {"user": librechat_user_id, "updatedAt": {"$gte": cutoff}}, {"conversationId": 1},
     )
-    scanned = imported = failed = 0
+    scanned = imported = copied = failed = 0
     with conversations:
         for conversation in conversations:
             scanned += 1
             conversation_id = conversation["conversationId"]
             try:
-                imported += sync_conversation(cognee, owner_id, database.messages, librechat_user_id, conversation_id)
-            except (KeyError, ValueError, PyMongoError, RequestException) as error:
+                count, notes = sync_conversation(
+                    cognee, decisions, cache, owner_id, database.messages, librechat_user_id, conversation_id,
+                )
+                imported += count
+                copied += notes
+            except (KeyError, ValueError, PyMongoError, RedisError, RequestException) as error:
                 logging.error("Session %s: %s", conversation_id, error)
                 failed += 1
-    logging.info("LibreChat sessions scanned=%d messages imported=%d failed sessions=%d", scanned, imported, failed)
+    logging.info("LibreChat sessions scanned=%d messages imported=%d notes copied=%d failed sessions=%d",
+                 scanned, imported, copied, failed)
     return int(failed > 0)
 
 
@@ -105,9 +187,13 @@ def main():
     if not user_id or not api_key:
         raise ValueError("A LibreChat user ID and the matching Cognee API key are required")
     cognee = Api(os.environ["COGNEE_API_URL"], {"X-Api-Key": api_key})
-    with MongoClient(os.environ["LIBRECHAT_MONGO_URI"], tz_aware=True, timeoutMS=30_000) as mongo:
+    decisions = Api(os.environ["LITELLM_URL"], {"Authorization": f"Bearer {os.environ['LITELLM_API_KEY']}"})
+    with (
+        MongoClient(os.environ["LIBRECHAT_MONGO_URI"], tz_aware=True, timeoutMS=30_000) as mongo,
+        Redis(host=os.environ["COGNEE_REDIS_HOST"], password=os.environ["COGNEE_REDIS_PASSWORD"], socket_timeout=5) as cache,
+    ):
         cutoff = datetime.now(UTC) - timedelta(days=7)
-        return sync_sessions(cognee, mongo.get_default_database(), user_id, cutoff)
+        return sync_sessions(cognee, decisions, cache, mongo.get_default_database(), user_id, cutoff)
 
 
 if __name__ == "__main__":

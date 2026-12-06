@@ -1,0 +1,52 @@
+{{- $pipelines := .Values.cognee.pipelines -}}
+{{- if $pipelines.improve.enabled -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cognee-improve
+spec:
+  schedule: {{ $pipelines.improve.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: cognee-improve
+        spec:
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: cluster-docker-secrets
+          containers:
+            - name: improve
+              image: {{ $pipelines.image | quote }}
+              imagePullPolicy: Always
+              args: [/app/improve.py]
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+                allowPrivilegeEscalation: false
+              env:
+                - name: COGNEE_API_URL
+                  value: http://cognee:8000/api/v1
+                - name: COGNEE_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $pipelines.sessionMemory.existingSecret | quote }}
+                      key: api-key
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+{{- end }}

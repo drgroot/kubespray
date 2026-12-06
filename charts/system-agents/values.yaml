@@ -72,6 +72,10 @@ cognee:
       schedule: "*/45 * * * *"
       existingSecret: cognee-session-memory
 
+    improve:
+      enabled: true
+      schedule: "15 */4 * * *"
+
     affine:
       image: ghcr.io/toeverything/affine:0.27.4
       schedule: "*/30 * * * *"
@@ -218,6 +222,7 @@ litellm:
         maxOutputTokens: 32768
       - name: openjev-4b
         upstream: APUS-OpenJev-v1-4B-MLX-8bit
+        provider: hosted_vllm
         mode: decisions
         maxInputTokens: 262144
       - name: qwen-embedding-4b
