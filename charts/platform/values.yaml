@@ -846,7 +846,7 @@ crossplane:
       enabled: true
       type: valuegen
       provider: openbao
-      name: postgres-cnpg-app
+      name: postgres_cnpg_app
       vars:
         - key: input
           value: onprem/dynamic/postgres-cnpg-app-creds
