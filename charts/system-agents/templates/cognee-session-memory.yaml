@@ -41,13 +41,10 @@ spec:
                 - name: COGNEE_API_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: {{ $sessionMemory.existingSecret | quote }}
+                      name: cognee-rebuild
                       key: api-key
                 - name: LIBRECHAT_USER_ID
-                  valueFrom:
-                    secretKeyRef:
-                      name: {{ $sessionMemory.existingSecret | quote }}
-                      key: librechat-user-id
+                  value: {{ required "cognee.pipelines.sessionMemory.librechatUserId is required" $sessionMemory.librechatUserId | quote }}
                 - name: MONGODB_PASSWORD
                   valueFrom:
                     secretKeyRef:
