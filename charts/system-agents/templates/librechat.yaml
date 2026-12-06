@@ -181,6 +181,8 @@ spec:
                 requiresOAuth: false
                 headers:
                   X-Api-Key: '{{ `{{COGNEE_API_KEY}}` }}'
+                requestHeaders:
+                  X-Cognee-Conversation-Id: '{{ `{{LIBRECHAT_BODY_CONVERSATIONID}}` }}'
                 customUserVars:
                   COGNEE_API_KEY:
                     title: Cognee API key

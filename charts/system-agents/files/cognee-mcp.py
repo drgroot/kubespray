@@ -1,4 +1,3 @@
-import hashlib
 import os
 from typing import Annotated
 from uuid import UUID
@@ -12,7 +11,10 @@ from starlette.responses import PlainTextResponse
 
 app = FastMCP(
     "Cognee",
-    instructions="Save durable facts with remember and search your accessible Cognee datasets with recall.",
+    instructions=(
+        "Save information to the current session with remember and "
+        "search your accessible Cognee datasets with recall."
+    ),
 )
 api_url = os.environ["COGNEE_BASE_URL"]
 memory_dataset = "librechat_memories"
@@ -43,14 +45,37 @@ def result(response: httpx.Response):
 
 
 @app.tool
-async def remember(text: MemoryText):
-    """Save a durable fact or preference to your Cognee memories."""
-    name = hashlib.sha256(text.encode()).hexdigest()
-    return result(await post(
-        "/api/v1/remember",
-        files={"data": (f"memory-{name}.txt", text, "text/plain")},
-        data={"datasetName": memory_dataset, "self_improvement": "false"},
+async def remember(
+    text: MemoryText,
+    session_id: Annotated[
+        str,
+        Field(description="Cognee session ID. LibreChat supplies its conversation ID automatically."),
+    ] | None = None,
+):
+    """Save a fact or preference to Cognee session memory."""
+    conversation_id = get_http_headers().get("x-cognee-conversation-id", "").strip()
+    if conversation_id:
+        try:
+            session_id = str(UUID(conversation_id))
+        except ValueError:
+            pass
+    session_id = (session_id or "").strip()
+    if not session_id:
+        raise ToolError("A conversation or session ID is required to save session memory.")
+
+    # Cognee's plain-text HTTP endpoint requires a dataset. A QA entry with an
+    # empty question matches the SDK's plain-text session memory representation.
+    saved = result(await post(
+        "/api/v1/remember/entry",
+        json={
+            "entry": {"type": "qa", "question": "", "answer": text},
+            "session_id": session_id,
+            "self_improvement": False,
+        },
     ))
+    if saved.get("status") != "session_stored":
+        raise ToolError("Cognee did not confirm that the session memory was saved.")
+    return saved
 
 
 @app.tool
