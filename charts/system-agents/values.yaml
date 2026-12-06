@@ -42,6 +42,8 @@ cognee:
   mcpImage: docker.io/cognee/cognee-mcp:main-351fc32
   rebuildSchedule: "0 */2 * * *"
   chatModel: gpt-6-luna
+  additionalModels:
+    - openjev-4b
   embeddingModel: qwen-embedding-4b
   embeddingDimensions: 2560
   storageSize: 10Gi
@@ -115,7 +117,7 @@ crossplane:
         - key: input
           value: onprem/dynamic/litellm
         - key: model
-          value: '{{ list .Values.cognee.chatModel .Values.cognee.embeddingModel | join "," }}'
+          value: '{{ concat (list .Values.cognee.chatModel .Values.cognee.embeddingModel) (.Values.cognee.additionalModels | default (list)) | join "," }}'
         - key: enable_expire
           value: "false"
         - key: output
