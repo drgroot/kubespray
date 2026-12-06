@@ -260,6 +260,9 @@ spec:
           volumeMounts:
             - name: system
               mountPath: /cognee-storage/system
+            - name: system
+              mountPath: /app/.cognee/repos
+              subPath: repos
       volumes:
         - name: dns
           configMap:
