@@ -10,10 +10,22 @@ variable "name" {
   type = string
 }
 
+variable "database_name" {
+  description = "Existing database name to preserve when migrating. Defaults to db_<name>."
+  type        = string
+  default     = null
+}
+
 variable "enable_pgvector" {
   description = "Install pgvector in the application database. The server must provide the extension."
   type        = bool
   default     = false
+}
+
+variable "extensions" {
+  description = "Additional extensions to install in the application's public schema."
+  type        = set(string)
+  default     = []
 }
 
 data "vault_generic_secret" "db_user_credentials" {
@@ -21,7 +33,7 @@ data "vault_generic_secret" "db_user_credentials" {
 }
 
 locals {
-  database_name = "db_${var.name}"
+  database_name = coalesce(var.database_name, "db_${var.name}")
   db_username   = var.name
   db_password   = data.vault_generic_secret.db_user_credentials.data[var.passwordkey]
 }
@@ -57,6 +69,17 @@ resource "postgresql_extension" "vector" {
   name     = "vector"
   database = postgresql_database.application.name
   schema   = postgresql_schema.public.name
+}
+
+resource "postgresql_extension" "additional" {
+  for_each = var.extensions
+
+  name           = each.value
+  database       = postgresql_database.application.name
+  schema         = postgresql_schema.public.name
+  create_cascade = true
+
+  depends_on = [postgresql_extension.vector]
 }
 
 resource "postgresql_grant" "database" {

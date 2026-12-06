@@ -157,6 +157,55 @@ crossplane:
         - key: enable_pgvector
           value: "true"
 
+    postgres-cnpg-cognee:
+      enabled: true
+      type: postgres
+      provider: db
+      name: cognee
+      vars:
+        - &cnpgAdminInput
+          key: input
+          value: onprem/dynamic/postgres-cnpg
+        - &cnpgAppPasswords
+          key: credentialpath
+          value: onprem/dynamic/postgres-cnpg-app-creds
+        - key: passwordkey
+          value: cognee
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-cognee
+        - key: enable_pgvector
+          value: "true"
+
+    postgres-cnpg-librechat:
+      enabled: true
+      type: postgres
+      provider: db
+      name: librechat
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: librechat
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-librechat
+        - key: database_name
+          value: librechat-vectordb
+        - key: enable_pgvector
+          value: "true"
+
+    postgres-cnpg-litellm:
+      enabled: true
+      type: postgres
+      provider: db
+      name: litellm
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: litellm
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-litellm
+
 litellm:
   image: ghcr.io/berriai/litellm:v1.112.1
 
