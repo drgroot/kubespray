@@ -214,6 +214,20 @@
     },
     {
       "customType": "regex",
+      "description": "Bootstrap CloudNativePG operator chart",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  cnpg: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "cloudnative-pg",
+      "registryUrlTemplate": "https://cloudnative-pg.github.io/charts",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
       "description": "Bootstrap argoupdater",
       "managerFilePatterns": [
         "/^charts/bootstrap/values\\.yaml$/"
