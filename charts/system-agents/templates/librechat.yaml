@@ -332,3 +332,17 @@ spec:
     - backendRefs:
         - name: librechat
           port: 3080
+---
+apiVersion: gateway.networking.k8s.io/v1alpha2
+kind: TCPRoute
+metadata:
+  name: librechat-mongodb
+spec:
+  parentRefs:
+    - name: gateway
+      namespace: system-envoy
+      sectionName: librechat-mongodb
+  rules:
+    - backendRefs:
+        - name: librechat-mongodb
+          port: 27017

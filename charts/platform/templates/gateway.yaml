@@ -166,6 +166,18 @@ spec:
         namespaces:
           from: All
 
+    - name: librechat-mongodb
+      protocol: TCP
+      port: 27017
+      allowedRoutes:
+        kinds:
+          - kind: TCPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: system-agents
+
     - name: https
       protocol: HTTPS
       port: 443
