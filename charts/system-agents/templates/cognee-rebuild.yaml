@@ -9,8 +9,8 @@ spec:
   data:
     - secretKey: api-key
       remoteRef:
-        key: vendor/selfhosted-app-tokens
-        property: cognee-api-key
+        key: vendor/cognee
+        property: token
 ---
 apiVersion: v1
 kind: ConfigMap

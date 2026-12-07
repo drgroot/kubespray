@@ -297,6 +297,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: cognee-mcp
+  annotations:
+    secret.reloader.stakater.com/reload: cognee-mcp-accounts
 spec:
   replicas: 1
   selector:
@@ -329,6 +331,9 @@ spec:
               value: http://cognee:8000
             - name: MCP_HOST
               value: cognee-mcp.{{ .Release.Namespace }}.svc.cluster.local
+          envFrom:
+            - secretRef:
+                name: cognee-mcp-accounts
           readinessProbe:
             tcpSocket:
               port: http
