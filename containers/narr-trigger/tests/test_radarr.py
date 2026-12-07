@@ -34,7 +34,7 @@ def test_get_radarr_items_handles_empty_size():
 
     items = get_radarr_items(narr)
 
-    assert items == [{"name": "Test", "id": "1", "percent": 0.0}]
+    assert items == [{"name": "Test", "id": "1", "percent": 0.0, "tags": []}]
 
 
 def test_get_radarr_items_applies_percent_rules():
@@ -46,13 +46,14 @@ def test_get_radarr_items_applies_percent_rules():
                 sizeOnDisk=1,
                 movieFile={"relativePath": "Sample 1080p.mkv"},
                 year=2018,
+                tags=[12],
             )
         ]
     )
 
     items = get_radarr_items(narr)
 
-    assert items == [{"name": "Remix", "id": "99", "percent": 25.0}]
+    assert items == [{"name": "Remix", "id": "99", "percent": 25.0, "tags": [12]}]
 
 
 def test_search_radarr_item_lowercases_status():

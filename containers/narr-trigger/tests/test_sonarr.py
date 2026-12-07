@@ -32,14 +32,12 @@ class DummySonarr:
 
 
 def test_get_sonarr_items_returns_percent():
-    narr = DummySonarr(
-        [_series(statistics={"percentOfEpisodes": 75.5})]
-    )
+    narr = DummySonarr([_series(statistics={"percentOfEpisodes": 75.5}, tags=[9])])
 
     items = get_sonarr_items(narr)
 
     assert items == [
-        {"name": "Sample", "id": "2", "percent": 75.5}
+        {"name": "Sample", "id": "2", "percent": 75.5, "tags": [9]}
     ]
 
 

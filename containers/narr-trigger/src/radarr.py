@@ -48,6 +48,7 @@ def get_radarr_items(narr: RadarrAPI) -> List[Item]:
                 "name": str(series.get("sortTitle", "")),
                 "id": str(series.get("id", "")),
                 "percent": percent,
+                "tags": list(series.get("tags") or []),
             }
         )
     return items
