@@ -112,7 +112,8 @@ probes:
 
 resources:
   requests:
-    cpu: 100m
-    memory: 576Mi
+    cpu: 50m
+    memory: 700Mi
   limits:
+    cpu: 200m
     memory: 1Gi
