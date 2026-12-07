@@ -32,6 +32,7 @@ def get_sonarr_items(narr: SonarrAPI) -> List[Item]:
                 "percent": _percent_from_statistics(
                     series.get("statistics")  # type: ignore[arg-type]
                 ),
+                "tags": list(series.get("tags") or []),
             }
         )
     return items

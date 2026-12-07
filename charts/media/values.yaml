@@ -375,10 +375,6 @@ components:
           name: dockerhub.yusufali.ca/yusufali/narr-trigger
         schedule: "0 */3 * * *"
         env:
-          - name: CONF__LAKE__CATALOG_PROPERTIES__URI
-            value: sqlite:////config/lake.db
-          - name: CONF__LAKE__CATALOG_PROPERTIES__WAREHOUSE
-            value: file:///config/warehouse
           - name: RADARR_HOST
             value: http://media-narrs-radarr-svc.media:7878
           - name: SONARR_HOST
@@ -395,7 +391,7 @@ components:
                 key: SONARR_API_KEY
         storage:
           config:
-            storageClass: thorin-nobackup
+            enabled: false
           media:
             enabled: false
 
