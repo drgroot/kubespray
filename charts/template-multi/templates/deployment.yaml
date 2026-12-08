@@ -185,7 +185,7 @@ spec:
               protocol: TCP
           volumeMounts:
             - name: config
-              readOnly: true
+              readOnly: {{ not (eq $backup.configReadOnly false) }}
               mountPath: {{ (($config.storage).config).mountPath | default "/config" }}
             {{- with $backup.volumeMounts }}
             {{- toYaml . | nindent 12 }}

@@ -266,9 +266,12 @@ components:
             enabled: false
           config:
             backup:
+              configReadOnly: false
               env:
+                - name: DATABASES
+                  value: "/config/prowlarr.db"
                 - name: FOLDERS
-                  value: "/config"
+                  value: "/config/asp"
 
       radarr:
         strategy:
