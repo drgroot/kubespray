@@ -12,6 +12,9 @@ domains:
 wikijs:
   image: ghcr.io/requarks/wiki:3.8.1
 
+penpot:
+  chartVersion: 1.16.0
+
 mcpGateway:
   image:
     name: docker.io/yusufali/mcp-gateway
@@ -40,6 +43,7 @@ crossplane:
         - key: output
           value: onprem/dynamic/mcp-gateway-image
 
+    # Keep the retired AFFiNE data managed so pruning the app cannot destroy it.
     s3-affine:
       enabled: true
       type: s3
@@ -72,6 +76,17 @@ crossplane:
           value: onprem/dynamic/minio-root
         - key: output
           value: onprem/dynamic/s3-wikijs
+
+    s3-penpot:
+      enabled: true
+      type: s3
+      provider: minio
+      name: penpot
+      vars:
+        - key: input
+          value: onprem/dynamic/minio-root
+        - key: output
+          value: onprem/dynamic/s3-penpot
 
     postgres-cnpg-affine:
       enabled: true
@@ -184,3 +199,35 @@ crossplane:
           value: onprem/dynamic/postgres-cnpg-app-wikijs
         - key: extensions
           value: '["ltree","pg_trgm"]'
+
+    postgres-cnpg-penpot:
+      enabled: true
+      type: postgres
+      provider: db
+      name: penpot
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: penpot
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-penpot
+        - key: extensions
+          value: '["uuid-ossp"]'
+
+    penpot-app-secret:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: penpot
+      vars:
+        - key: input
+          value: onprem/dynamic/penpot-app-secret
+        - key: properties
+          value: api-secret-key
+        - key: value-types
+          value: password
+        - key: specialchars
+          value: "no"
+        - key: output
+          value: none

@@ -1,0 +1,146 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .Values.project }}-penpot
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+  destination:
+    namespace: {{ .Release.Namespace }}
+    server: https://kubernetes.default.svc
+  project: {{ .Values.project }}
+  source:
+    repoURL: https://helm.penpot.app
+    chart: penpot
+    targetRevision: {{ .Values.penpot.chartVersion | quote }}
+    helm:
+      releaseName: penpot
+      values: |
+        fullnameOverride: penpot
+        config:
+          publicUri: https://penpot.{{ .Values.domains.external }}
+          flags: "enable-login-with-oidc enable-oidc-registration disable-login-with-password disable-registration enable-smtp"
+          existingSecret: penpot-secrets
+          secretKeys:
+            apiSecretKey: api-secret-key
+          postgresql:
+            existingSecret: penpot-secrets
+            secretKeys:
+              postgresqlUriKey: database-uri
+              usernameKey: database-user
+              passwordKey: database-password
+          redis:
+            existingSecret: penpot-secrets
+            secretKeys:
+              redisUriKey: redis-uri
+          objectsStorage:
+            storageBackend: s3
+            s3:
+              bucket: penpot
+              region: us-east-1
+              existingSecret: penpot-secrets
+              secretKeys:
+                accessKeyIDKey: s3-access-key
+                secretAccessKey: s3-secret-key
+                endpointURIKey: s3-endpoint
+          providers:
+            existingSecret: penpot-secrets
+            secretKeys:
+              oidcClientSecretKey: oidc-client-secret
+            oidc:
+              enabled: true
+              baseURI: https://auth.{{ .Values.domains.external }}
+              clientID: penpot
+              scopes: openid profile email
+        backend:
+          deploymentAnnotations:
+            secret.reloader.stakater.com/reload: penpot-secrets,cluster-smtp-secrets
+          extraEnvs:
+            - name: PENPOT_SSRF_ALLOWED_HOSTS
+              value: auth.{{ .Values.domains.external }}
+            - name: PENPOT_OIDC_USER_INFO_SOURCE
+              value: userinfo
+            - name: PENPOT_SMTP_TLS
+              value: "true"
+            {{- range $key, $source := dict "PENPOT_SMTP_HOST" "SMTP_HOST" "PENPOT_SMTP_PORT" "SMTP_PORT" "PENPOT_SMTP_USERNAME" "SMTP_USERNAME" "PENPOT_SMTP_PASSWORD" "SMTP_PASSWORD" "PENPOT_SMTP_DEFAULT_FROM" "SMTP_FROM_EMAIL" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: cluster-smtp-secrets
+                  key: {{ $source }}
+            {{- end }}
+        adminConsole:
+          deploymentAnnotations:
+            secret.reloader.stakater.com/reload: penpot-secrets
+        exporter:
+          deploymentAnnotations:
+            secret.reloader.stakater.com/reload: penpot-secrets
+        frontend:
+          extraEnvs:
+            - name: PENPOT_OIDC_NAME
+              value: Authelia
+        persistence:
+          assets:
+            enabled: false
+        gateway:
+          enabled: true
+          hostnames:
+            - penpot.{{ .Values.domains.external }}
+          parentRefs:
+            - name: gateway
+              namespace: system-envoy
+              sectionName: https
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: penpot-secrets
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault
+    kind: ClusterSecretStore
+  target:
+    name: penpot-secrets
+    template:
+      engineVersion: v2
+      data:
+        api-secret-key: {{ "{{ .apiSecretKey }}" | quote }}
+        database-uri: {{ "postgresql://{{ .databaseHost }}:{{ .databasePort }}/{{ .databaseName }}" | quote }}
+        database-user: {{ "{{ .databaseUser }}" | quote }}
+        database-password: {{ "{{ .databasePassword }}" | quote }}
+        redis-uri: {{ "{{ .redisUrl }}/2" | quote }}
+        oidc-client-secret: {{ "{{ .oidcClientSecret }}" | quote }}
+        s3-access-key: {{ "{{ .s3AccessKey }}" | quote }}
+        s3-secret-key: {{ "{{ .s3SecretKey }}" | quote }}
+        s3-endpoint: {{ "{{ .s3Endpoint }}" | quote }}
+  data:
+    - secretKey: apiSecretKey
+      remoteRef:
+        key: dynamic/penpot-app-secret
+        property: api-secret-key
+    - secretKey: redisUrl
+      remoteRef:
+        key: dynamic/redis
+        property: url
+    - secretKey: oidcClientSecret
+      remoteRef:
+        key: dynamic/authelia-client-creds
+        property: client-secret-penpot
+    {{- range $key, $property := dict "databaseName" "database" "databaseHost" "hostname" "databasePort" "port" "databaseUser" "username" "databasePassword" "password" }}
+    - secretKey: {{ $key }}
+      remoteRef:
+        key: dynamic/postgres-cnpg-app-penpot
+        property: {{ $property }}
+    {{- end }}
+    {{- range $key, $property := dict "s3AccessKey" "accesskey" "s3SecretKey" "secretkey" "s3Endpoint" "blob-url" }}
+    - secretKey: {{ $key }}
+      remoteRef:
+        key: dynamic/s3-penpot
+        property: {{ $property }}
+    {{- end }}

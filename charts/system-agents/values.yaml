@@ -75,24 +75,6 @@ cognee:
       enabled: true
       schedule: "15 */4 * * *"
 
-    affine:
-      image: ghcr.io/toeverything/affine:0.27.4
-      schedule: "*/30 * * * *"
-      workspaces:
-        - name: servc
-          workspaceid: 320c07fd-57ef-435d-80aa-f4ac8faaaa2d
-          dataset: servc
-          nodeset: miro
-          mcpToken:
-            path: vendor/affine-mcp
-            property: servc
-        - name: islam
-          workspaceid: 449bb1cc-1bad-48c6-98f4-6625681dbbef
-          dataset: islam
-          mcpToken:
-            path: vendor/affine-mcp
-            property: islam
-
 crossplane:
   enabled: true
   iac:
