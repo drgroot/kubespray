@@ -2,6 +2,8 @@
 {{- range $component, $config := $components.list }}
 {{ $config := mustMergeOverwrite (deepCopy $.Values.globals) (deepCopy $components.globals) $config }}
 {{- if eq ($config.type | default "deployment") "deployment" }}
+{{- $appImage := printf "%s:%s%s%s" ($config.image).name (($config.image).prefix | default "") (($config.image).tag | default "latest") (($config.image).suffix | default "") }}
+{{- $backup := ((($config.storage).config).backup) | default dict }}
 ---
 kind: Deployment
 apiVersion: apps/v1
@@ -58,6 +60,14 @@ spec:
       {{- if or (((($config.storage).config).backup).enabled) (len $config.initContainers) }}
       initContainers:
         {{- if ((($config.storage).config).backup).enabled }}
+        {{- with $backup.prepare }}
+        - name: prepare-backup
+          image: {{ $appImage }}
+          {{- with $config.imagePullPolicy }}
+          imagePullPolicy: {{ . }}
+          {{- end }}
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         - name: restore
           resources:
             requests:
@@ -84,6 +94,9 @@ spec:
               readOnly: true
             - name: config
               mountPath: {{ (($config.storage).config).mountPath | default "/config" }}
+            {{- with $backup.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
         {{- end }}
         {{- with $config.initContainers }}
           {{- toYaml .  | nindent 8 }}
@@ -91,7 +104,7 @@ spec:
       {{- end }}
       containers:
         - name: app
-          image: {{ ($config.image).name }}:{{ ($config.image).prefix | default "" }}{{ ($config.image).tag | default "latest" }}{{ ($config.image).suffix | default "" }}
+          image: {{ $appImage }}
           {{- with $config.imagePullPolicy }}
           imagePullPolicy: {{ . }}
           {{- end }}
@@ -174,6 +187,9 @@ spec:
             - name: config
               readOnly: true
               mountPath: {{ (($config.storage).config).mountPath | default "/config" }}
+            {{- with $backup.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
         {{- end }}
         {{- with $config.sideCars }}
           {{- toYaml .  | nindent 8 }}

@@ -126,7 +126,26 @@ components:
             readOnly: true
           config:
             backup:
+              prepare:
+                command:
+                  - /bin/sh
+                  - -ec
+                  - |
+                    cd /usr/lib/plexmediaserver
+                    mkdir -p /plex-sqlite/bin
+                    cp -R 'Plex SQLite' 'Plex Media Server' lib Resources /plex-sqlite/
+                    printf '%s\n' '#!/bin/sh' 'exec "/plex-sqlite/Plex SQLite" "$@"' > /plex-sqlite/bin/sqlite3
+                    chmod 0755 /plex-sqlite/bin/sqlite3
+                volumeMounts:
+                  - name: plex-sqlite
+                    mountPath: /plex-sqlite
+              volumeMounts:
+                - name: plex-sqlite
+                  mountPath: /plex-sqlite
+                  readOnly: true
               env:
+                - name: PATH
+                  value: "/plex-sqlite/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
                 - name: DATABASES
                   value: "/config/Library/Application Support/Plex Media Server/Plug-in Support/Databases/com.plexapp.plugins.library.blobs.db;/config/Library/Application Support/Plex Media Server/Plug-in Support/Databases/com.plexapp.plugins.library.db"
                 - name: FILES
@@ -144,6 +163,8 @@ components:
             secret:
               secretName: wildcard-yusufali
           - name: ssl-config
+            emptyDir: {}
+          - name: plex-sqlite
             emptyDir: {}
         volumeMounts:
           - name: ssl-config
