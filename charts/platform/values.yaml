@@ -269,11 +269,11 @@ crossplane:
         - key: input
           value: onprem/dynamic/authelia-client-creds
         - key: properties
-          value: client-secret-affine,client-secret-argocd,client-secret-bitwarden,client-secret-filebrowse,client-secret-gitea,client-secret-grafana,client-secret-immich,client-secret-servc,client-secret-sure,client-secret-openbao,client-secret-silo,client-secret-coder,client-secret-litellm,client-secret-librechat,client-secret-cognee
+          value: client-secret-affine,client-secret-argocd,client-secret-bitwarden,client-secret-filebrowse,client-secret-gitea,client-secret-grafana,client-secret-immich,client-secret-servc,client-secret-sure,client-secret-openbao,client-secret-silo,client-secret-coder,client-secret-litellm,client-secret-librechat,client-secret-cognee,client-secret-wikijs
         - key: value-types
-          value: password,password,password,password,password,password,password,password,password,password,password,password,password,password,password
+          value: password,password,password,password,password,password,password,password,password,password,password,password,password,password,password,password
         - key: specialchars
-          value: no,no,no,no,no,no,no,no,no,no,no,no,no,no,no
+          value: no,no,no,no,no,no,no,no,no,no,no,no,no,no,no,no
         - key: output
           value: none
 
@@ -808,11 +808,11 @@ crossplane:
         - key: input
           value: onprem/dynamic/postgres-cnpg-app-creds
         - key: properties
-          value: affine,authelia,bitwarden,coder,cognee,gitea,grafana,immich,librechat,litellm,postiz,postiz-temporal,sure
+          value: affine,authelia,bitwarden,coder,cognee,gitea,grafana,immich,librechat,litellm,postiz,postiz-temporal,sure,wikijs
         - key: value-types
-          value: password,password,password,password,password,password,password,password,password,password,password,password,password
+          value: password,password,password,password,password,password,password,password,password,password,password,password,password,password
         - key: specialchars
-          value: no,no,no,no,no,no,no,no,no,no,no,no,no
+          value: no,no,no,no,no,no,no,no,no,no,no,no,no,no
         - key: output
           value: none
 
@@ -1280,6 +1280,30 @@ authelia:
             - authorization_code
           access_token_signed_response_alg: none
           userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_post
+
+      wikijs:
+        client_id: wikijs
+        client_name: Wiki.js
+        client_secret_property: client-secret-wikijs
+        oidc:
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: true
+          pkce_challenge_method: S256
+          redirect_uris:
+            # This ID is assigned by the Mordor Wiki.js bootstrap.
+            - https://wiki.{{ .Values.domains.external }}/_api/auth/34050641-0d61-4b2a-857f-db0285262728/callback
+          scopes:
+            - openid
+            - profile
+            - email
+            - groups
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
           token_endpoint_auth_method: client_secret_post
 
       servc-nonprod:

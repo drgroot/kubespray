@@ -9,6 +9,9 @@ domains:
   internal: example.com
   external: exampe.com
 
+wikijs:
+  image: ghcr.io/requarks/wiki:3.8.1
+
 mcpGateway:
   image:
     name: docker.io/yusufali/mcp-gateway
@@ -19,15 +22,6 @@ mcpGateway:
     PROMETHEUS_URL: http://thanos-query.system-monitoring.svc:9090
     LITELLM_IMAGE_URL: http://litellm.system-agents.svc.cluster.local:4000/v1
     LITELLM_IMAGE_MODEL: gpt-image-2.6-flare
-
-comfyuiModelSync:
-  enabled: true
-  schedule: "0 */4 * * *"
-  image: dockerhub.yusufali.ca/rclone/rclone:latest
-  secretPath: dynamic/s3-comfyui-models
-  nfs:
-    server: 192.168.1.3
-    path: /nobackup/models/.comfyui
 
 crossplane:
   enabled: true
@@ -68,16 +62,16 @@ crossplane:
         - key: output
           value: onprem/dynamic/s3-sure
 
-    s3-comfyui-models:
+    s3-wikijs:
       enabled: true
       type: s3
-      provider: ovh
-      name: thorin-ai-models
+      provider: minio
+      name: wikijs
       vars:
         - key: input
-          value: onprem/vendor/ovh
+          value: onprem/dynamic/minio-root
         - key: output
-          value: 'onprem/{{ .Values.comfyuiModelSync.secretPath }}'
+          value: onprem/dynamic/s3-wikijs
 
     postgres-cnpg-affine:
       enabled: true
@@ -175,3 +169,18 @@ crossplane:
           value: onprem/dynamic/postgres-cnpg-app-sure
         - key: extensions
           value: '["pgcrypto"]'
+
+    postgres-cnpg-wikijs:
+      enabled: true
+      type: postgres
+      provider: db
+      name: wikijs
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: wikijs
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-wikijs
+        - key: extensions
+          value: '["ltree","pg_trgm"]'
