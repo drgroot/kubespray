@@ -29,7 +29,7 @@ spec:
             enabled: false
         config:
           publicUri: https://penpot.{{ .Values.domains.external }}
-          flags: enable-login-with-oidc enable-oidc-registration disable-registration disable-login-with-password enable-mcp
+          flags: enable-login-with-oidc enable-oidc-registration disable-registration disable-login-with-password enable-mcp enable-access-tokens
           telemetryEnabled: false
           existingSecret: penpot-credentials
           secretKeys:
