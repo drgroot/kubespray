@@ -377,6 +377,20 @@
     },
     {
       "customType": "regex",
+      "description": "Mordor Penpot Helm chart",
+      "managerFilePatterns": [
+        "/^charts/mordor/templates/penpot\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)    targetRevision: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "penpot",
+      "registryUrlTemplate": "https://helm.penpot.app",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
       "description": "Mordor image.name/tag pairs",
       "managerFilePatterns": [
         "/^charts/mordor/.*\\.ya?ml$/"
