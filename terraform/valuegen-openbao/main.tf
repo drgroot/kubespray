@@ -1,7 +1,7 @@
 locals {
   property_names = [for key in split(",", var.properties) : trimspace(key)]
-  value_types    = [for kind in split(",", var.value-types) : lower(trimspace(kind))]
-  special_flags  = [for flag in split(",", var.specialchars) : lower(trimspace(flag)) == "yes"]
+  value_types    = var.value-types == null ? [] : [for kind in split(",", var.value-types) : lower(trimspace(kind))]
+  special_flags  = var.specialchars == null ? [] : [for flag in split(",", var.specialchars) : lower(trimspace(flag)) == "yes"]
   property_specs = {
     for index, key in local.property_names : key => {
       kind    = try(local.value_types[index], "password")

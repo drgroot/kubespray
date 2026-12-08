@@ -32,11 +32,12 @@ variable "properties" {
 }
 
 variable "value-types" {
-  description = "Comma-separated username/password value types, one per property."
+  description = "Comma-separated username/password value types, one per property. Defaults to password for every property."
   type        = string
+  default     = null
 
   validation {
-    condition = (
+    condition = var.value-types == null ? true : (
       length(split(",", var.value-types)) == length(split(",", var.properties)) &&
       alltrue([for kind in split(",", var.value-types) : contains(["username", "password"], lower(trimspace(kind)))])
     )
@@ -45,11 +46,12 @@ variable "value-types" {
 }
 
 variable "specialchars" {
-  description = "Comma-separated yes/no flags allowing special characters for each property."
+  description = "Comma-separated yes/no flags allowing special characters for each property. Defaults to no for every property."
   type        = string
+  default     = null
 
   validation {
-    condition = (
+    condition = var.specialchars == null ? true : (
       length(split(",", var.specialchars)) == length(split(",", var.properties)) &&
       alltrue([for flag in split(",", var.specialchars) : contains(["yes", "no"], lower(trimspace(flag)))])
     )

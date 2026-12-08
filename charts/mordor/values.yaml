@@ -154,32 +154,6 @@ crossplane:
         - key: extensions
           value: '["earthdistance","pg_trgm","unaccent","uuid-ossp","vchord"]'
 
-    postgres-cnpg-postiz:
-      enabled: true
-      type: postgres
-      provider: db
-      name: postiz
-      vars:
-        - *cnpgAdminInput
-        - *cnpgAppPasswords
-        - key: passwordkey
-          value: postiz
-        - key: output
-          value: onprem/dynamic/postgres-cnpg-app-postiz
-
-    postgres-cnpg-postiz-temporal:
-      enabled: true
-      type: postgres
-      provider: db
-      name: postiz-temporal
-      vars:
-        - *cnpgAdminInput
-        - *cnpgAppPasswords
-        - key: passwordkey
-          value: postiz-temporal
-        - key: output
-          value: onprem/dynamic/postgres-cnpg-app-postiz-temporal
-
     postgres-cnpg-sure:
       enabled: true
       type: postgres

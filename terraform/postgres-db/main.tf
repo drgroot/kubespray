@@ -64,11 +64,14 @@ resource "postgresql_schema" "public" {
   }
 }
 
+# Extensions are deleted before the database. Allow their dependent objects to be removed,
+# just as when the public schema is dropped.
 resource "postgresql_extension" "vector" {
-  count    = var.enable_pgvector ? 1 : 0
-  name     = "vector"
-  database = postgresql_database.application.name
-  schema   = postgresql_schema.public.name
+  count        = var.enable_pgvector ? 1 : 0
+  name         = "vector"
+  database     = postgresql_database.application.name
+  schema       = postgresql_schema.public.name
+  drop_cascade = true
 }
 
 resource "postgresql_extension" "additional" {
@@ -78,6 +81,7 @@ resource "postgresql_extension" "additional" {
   database       = postgresql_database.application.name
   schema         = postgresql_schema.public.name
   create_cascade = true
+  drop_cascade   = true
 
   depends_on = [postgresql_extension.vector]
 }

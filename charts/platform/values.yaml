@@ -808,11 +808,11 @@ crossplane:
         - key: input
           value: onprem/dynamic/postgres-cnpg-app-creds
         - key: properties
-          value: affine,authelia,bitwarden,coder,cognee,gitea,grafana,immich,librechat,litellm,postiz,postiz-temporal,sure,penpot
+          value: affine,authelia,bitwarden,coder,cognee,gitea,grafana,immich,librechat,litellm,sure,penpot
         - key: value-types
-          value: password,password,password,password,password,password,password,password,password,password,password,password,password,password
+          value: password,password,password,password,password,password,password,password,password,password,password,password
         - key: specialchars
-          value: no,no,no,no,no,no,no,no,no,no,no,no,no,no
+          value: no,no,no,no,no,no,no,no,no,no,no,no
         - key: output
           value: none
 
