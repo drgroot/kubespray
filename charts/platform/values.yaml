@@ -15,7 +15,7 @@ versions:
   registry: 3.1
   # Maintained MinIO fork; release notes:
   # https://github.com/pgsty/silo/releases/tag/RELEASE.2026-09-16T00-00-00Z
-  minio: RELEASE.2026-11-12T00-00-00Z
+  minio: RELEASE.2026-12-07T07-00-00Z
 
 postgres:
   enabled: true
@@ -1535,7 +1535,7 @@ minio:
   image:
     registry: "dockerhub.{{ .Values.domains.external }}/"
     repository: pgsty/silo
-    digest: sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+    digest: sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
 
   storage:
     size: 20Gi
