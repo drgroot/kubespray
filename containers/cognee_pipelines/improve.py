@@ -1,12 +1,11 @@
 import logging
-import os
 import sys
 from collections import defaultdict
 from datetime import UTC, datetime
 
 from requests import RequestException
 
-from api import Api
+from api import run_for_accounts
 
 
 def list_sessions(cognee):
@@ -50,8 +49,8 @@ def needs_improve(cognee, owner_id, dataset_id, session_id, last_activity):
         offset += len(rows)
 
 
-def improve_sessions(cognee):
-    owner_id = cognee.json("GET", "users/me")["id"]
+def improve_sessions(cognee, user):
+    owner_id = user["id"]
     datasets = {
         dataset["id"]: dataset["name"]
         for dataset in cognee.json("GET", "datasets")
@@ -98,8 +97,7 @@ def improve_sessions(cognee):
 
 
 def main():
-    cognee = Api(os.environ["COGNEE_API_URL"], {"X-Api-Key": os.environ["COGNEE_API_KEY"]})
-    return improve_sessions(cognee)
+    return run_for_accounts(improve_sessions)
 
 
 if __name__ == "__main__":

@@ -70,7 +70,6 @@ cognee:
     sessionMemory:
       enabled: true
       schedule: "*/45 * * * *"
-      librechatUserId: "6b0c55de1f0bac91245a38b7"
 
     improve:
       enabled: true
@@ -97,6 +96,44 @@ cognee:
 crossplane:
   enabled: true
   iac:
+    cognee-salihah:
+      enabled: true
+      type: user
+      provider: cognee
+      vars:
+        - key: email
+          value: salihahfaroze@gmail.com
+        - key: public_url
+          value: 'https://cognee.{{ .Values.domains.external }}'
+        - key: output
+          value: onprem/dynamic/cognee-salihah
+
+    cognee-salihah-dataset-c27b7d15:
+      enabled: true
+      type: datasetgrant
+      provider: cognee
+      vars:
+        - key: input
+          value: onprem/vendor/cognee
+        - key: target
+          value: onprem/dynamic/cognee-salihah
+        - key: dataset_id
+          value: c27b7d15-51bc-5871-ac58-1dd09466265b
+        - key: permission
+          value: '["read","write"]'
+
+    cognee-tenant-mmm:
+      enabled: true
+      type: user
+      provider: cognee
+      vars:
+        - key: email
+          value: mmm@servc.io
+        - key: public_url
+          value: 'https://cognee.{{ .Values.domains.external }}'
+        - key: output
+          value: onprem/dynamic/cognee-tenant-mmm
+
     librechat-models:
       enabled: true
       type: model

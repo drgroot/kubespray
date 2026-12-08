@@ -11,7 +11,7 @@ from redis import Redis
 from redis.exceptions import RedisError
 from requests import RequestException
 
-from api import Api
+from api import Api, run_for_accounts
 
 
 MESSAGE_MARKER = "LibreChat messageId: "
@@ -157,8 +157,7 @@ def sync_locked_conversation(cognee, decisions, cache, lock, owner_id, messages,
     return imported, copied
 
 
-def sync_sessions(cognee, decisions, cache, database, librechat_user_id, cutoff):
-    owner_id = cognee.json("GET", "users/me")["id"]
+def sync_sessions(cognee, decisions, cache, database, owner_id, librechat_user_id, cutoff):
     conversations = database.conversations.find(
         {"user": librechat_user_id, "updatedAt": {"$gte": cutoff}}, {"conversationId": 1},
     )
@@ -182,18 +181,31 @@ def sync_sessions(cognee, decisions, cache, database, librechat_user_id, cutoff)
 
 
 def main():
-    user_id = os.environ["LIBRECHAT_USER_ID"].strip()
-    api_key = os.environ["COGNEE_API_KEY"].strip()
-    if not user_id or not api_key:
-        raise ValueError("A LibreChat user ID and the matching Cognee API key are required")
-    cognee = Api(os.environ["COGNEE_API_URL"], {"X-Api-Key": api_key})
     decisions = Api(os.environ["LITELLM_URL"], {"Authorization": f"Bearer {os.environ['LITELLM_API_KEY']}"})
     with (
+        decisions.session,
         MongoClient(os.environ["LIBRECHAT_MONGO_URI"], tz_aware=True, timeoutMS=30_000) as mongo,
         Redis(host=os.environ["COGNEE_REDIS_HOST"], password=os.environ["COGNEE_REDIS_PASSWORD"], socket_timeout=5) as cache,
     ):
+        database = mongo.get_default_database()
         cutoff = datetime.now(UTC) - timedelta(days=7)
-        return sync_sessions(cognee, decisions, cache, mongo.get_default_database(), user_id, cutoff)
+
+        def sync_account(cognee, user):
+            try:
+                email = user["email"].strip().lower()
+                with database.users.find({"email": email}, {"_id": 1}).limit(2) as matches:
+                    users = list(matches)
+                if not users:
+                    logging.info("No LibreChat account matches the configured Cognee email. Skipping session sync.")
+                    return 0
+                if len(users) != 1:
+                    raise ValueError("Multiple LibreChat accounts match the configured Cognee email")
+                return sync_sessions(cognee, decisions, cache, database, user["id"], str(users[0]["_id"]), cutoff)
+            except (PyMongoError, RedisError) as error:
+                logging.error("LibreChat session sync failed (%s)", type(error).__name__)
+                return 1
+
+        return run_for_accounts(sync_account)
 
 
 if __name__ == "__main__":

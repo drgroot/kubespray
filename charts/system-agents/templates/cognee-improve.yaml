@@ -38,11 +38,9 @@ spec:
               env:
                 - name: COGNEE_API_URL
                   value: http://cognee:8000/api/v1
-                - name: COGNEE_API_KEY
-                  valueFrom:
-                    secretKeyRef:
-                      name: cognee-rebuild
-                      key: api-key
+              envFrom:
+                - secretRef:
+                    name: cognee-mcp-accounts
               resources:
                 requests:
                   cpu: 25m
