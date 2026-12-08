@@ -2,6 +2,7 @@
 {{- $url := printf "https://%s" $host -}}
 {{- $sureHost := printf "sure.%s" .Values.domains.external -}}
 {{- $coderHost := printf "coder.%s" .Values.domains.external -}}
+{{- $penpotHost := printf "penpot.%s" .Values.domains.external -}}
 {{- $dbCredentials := .Values.librechat.postgres.secretName -}}
 {{- $inputLimits := dict -}}
 {{- if .Values.litellm.chatgpt.authPersistence.enabled -}}
@@ -172,6 +173,7 @@ spec:
                 - {{ printf "%s:443" $sureHost | quote }}
                 - "arr-mcp.media.svc.cluster.local:6060"
                 - {{ printf "%s:443" $coderHost | quote }}
+                - {{ printf "%s:443" $penpotHost | quote }}
             mcpServers:
               memory:
                 title: Memory
@@ -229,6 +231,16 @@ spec:
               sure:
                 type: streamable-http
                 url: {{ printf "https://%s/mcp" $sureHost | quote }}
+              penpot:
+                title: Penpot
+                type: streamable-http
+                url: {{ printf "https://%s/mcp/stream?userToken={{PENPOT_MCP_TOKEN}}" $penpotHost | quote }}
+                startup: false
+                requiresOAuth: false
+                customUserVars:
+                  PENPOT_MCP_TOKEN:
+                    title: Penpot MCP key
+                    description: Paste your personal MCP key from Penpot Account Settings → Integrations → MCP Server.
               coder:
                 type: streamable-http
                 url: {{ printf "https://%s/api/experimental/mcp/http" $coderHost | quote }}
