@@ -68,6 +68,8 @@ spec:
           deploymentAnnotations:
             secret.reloader.stakater.com/reload: penpot-credentials
           extraEnvs:
+            - name: PENPOT_OIDC_USER_INFO_SOURCE
+              value: userinfo
             - name: PENPOT_TENANT
               value: penpot
             - name: PENPOT_SSRF_ALLOWED_HOSTS
