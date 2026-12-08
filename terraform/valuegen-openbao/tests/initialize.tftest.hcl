@@ -33,16 +33,19 @@ mock_provider "random" {
 }
 
 variables {
-  name         = "postgres"
-  input        = "onprem/vendor/postgres"
-  properties   = "root-username,root-password"
-  value-types  = "username,password"
-  specialchars = "no,no"
-  output       = "none"
+  name       = "postgres"
+  input      = "onprem/vendor/postgres"
+  properties = "root-username,root-password"
+  output     = "none"
 }
 
 run "initialize_missing_record" {
   command = apply
+
+  variables {
+    value-types  = "username,password"
+    specialchars = "no,no"
+  }
 
   assert {
     condition     = vault_generic_endpoint.initialize[0].path == "onprem/data/vendor/postgres" && jsondecode(vault_generic_endpoint.initialize[0].data_json).options.cas == 0
@@ -59,6 +62,17 @@ run "initialize_missing_record" {
   assert {
     condition     = vault_generic_endpoint.initialize[0].disable_delete
     error_message = "Removing initializer state must never delete the remote credential record."
+  }
+}
+
+run "default_to_passwords_without_special_characters" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for password in random_password.generated : password.length == 32 && password.upper && !password.special
+    ]) && length(random_password.generated) == 2
+    error_message = "By default, generate a password without special characters for every property."
   }
 }
 
