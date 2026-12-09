@@ -26,8 +26,8 @@ jobs:
           token: ${{ secrets.VAULT_TOKEN }}
           exportEnv: false
           secrets: |
-            onprem/data/vendor/selfhosted-app-tokens cognee-api-key | COGNEE_API_KEY ;
-            onprem/data/vendor/selfhosted-app-tokens cognee-hostname | COGNEE_HOSTNAME ;
+            onprem/data/vendor/cognee token | COGNEE_API_KEY ;
+            onprem/data/vendor/cognee hostname | COGNEE_HOSTNAME ;
 
       - name: Index the repository in Cognee
         env:

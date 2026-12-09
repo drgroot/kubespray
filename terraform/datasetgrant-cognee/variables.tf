@@ -31,13 +31,29 @@ variable "target" {
   }
 }
 
+variable "dataset_path" {
+  description = "OpenBao KV v2 path published by dataset-cognee."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.dataset_path == null || can(regex(local.kv_path_pattern, var.dataset_path))
+    error_message = "Provide an OpenBao KV path such as onprem/dynamic/dataset-home."
+  }
+
+  validation {
+    condition     = (var.dataset_path == null) != (var.dataset_id == null)
+    error_message = "Set exactly one of dataset_path and dataset_id."
+  }
+}
+
 variable "dataset_id" {
   description = "UUID of the Cognee dataset."
   type        = string
-  nullable    = false
+  default     = null
 
   validation {
-    condition     = can(regex(local.uuid_pattern, var.dataset_id))
+    condition     = var.dataset_id == null || can(regex(local.uuid_pattern, var.dataset_id))
     error_message = "dataset_id must be a UUID."
   }
 }
