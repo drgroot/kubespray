@@ -79,30 +79,6 @@ crossplane:
         - key: output
           value: 'onprem/{{ .Values.comfyuiModelSync.secretPath }}'
 
-    s3-penpot:
-      enabled: true
-      type: s3
-      provider: minio
-      name: penpot
-      vars:
-        - key: input
-          value: onprem/dynamic/minio-root
-        - key: output
-          value: onprem/dynamic/s3-penpot
-
-    penpot-secret-key:
-      enabled: true
-      type: valuegen
-      provider: openbao
-      name: penpot
-      vars:
-        - key: input
-          value: onprem/dynamic/penpot
-        - key: properties
-          value: secret-key
-        - key: output
-          value: none
-
     postgres-cnpg-affine:
       enabled: true
       type: postgres
@@ -138,21 +114,6 @@ crossplane:
           value: bitwarden
         - key: output
           value: onprem/dynamic/postgres-cnpg-app-bitwarden
-
-    postgres-cnpg-penpot:
-      enabled: true
-      type: postgres
-      provider: db
-      name: penpot
-      vars:
-        - *cnpgAdminInput
-        - *cnpgAppPasswords
-        - key: passwordkey
-          value: penpot
-        - key: output
-          value: onprem/dynamic/postgres-cnpg-app-penpot
-        - key: extensions
-          value: '["uuid-ossp"]'
 
     postgres-cnpg-immich:
       enabled: true
