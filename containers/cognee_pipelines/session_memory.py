@@ -20,7 +20,8 @@ COPIED_NOTE_PREFIX = "LibreChat manual remember: "
 MESSAGE_FIELDS = {"messageId": 1, "sender": 1, "text": 1, "content": 1, "createdAt": 1}
 DATASET_TOPICS = {
     "servc": "Serv-C business, Modlin, MMM, or Serv-C Gitea repositories",
-    "home": "Kubespray, homelab, Sonarr, Radarr, Plex, SABnzbd, movies, TV shows, or home finances in Sure",
+    "home": "Kubespray, homelab, Sonarr, Radarr, Plex, SABnzbd, movies, TV shows, home finances in Sure, "
+            "or personal life including family, preferences, emotions, and personal thoughts",
     "islam": "Islamic knowledge, hadith, Quran, or tafsirs",
     "other": "Anything outside the other topics",
 }
@@ -56,31 +57,46 @@ def pending_filter(messages, conversation, entries):
     return conversation
 
 
-def classify_dataset(decisions, cognee, messages, conversation):
+def choose_topic(decisions, state, question, instructions, criteria):
+    answer = decisions.json("POST", "systemone", timeout=90, json={
+        "model": "openjev-4b",
+        "state": state,
+        "questions": {question: {
+            "type": "choice",
+            "instructions": instructions,
+            "criteria": criteria,
+        }},
+    })
+    choice = answer["answers"][question]["choice"]
+    if choice not in criteria:
+        raise ValueError(f"OpenJev returned an unknown {question} choice")
+    return choice
+
+
+def classify_dataset(decisions, cognee, messages, conversation, user_label):
     recent = list(messages.find({**conversation, "sender": "User"}, MESSAGE_FIELDS)
                   .sort([("createdAt", -1), ("_id", -1)]).limit(6))
     state = "\n".join(message_text(message)[:400] for message in reversed(recent)).strip()
     if not state:
-        return None
+        return None, None
 
-    answer = decisions.json("POST", "systemone", timeout=90, json={
-        "model": "openjev-4b",
-        "state": state,
-        "questions": {"dataset": {
-            "type": "choice",
-            "instructions": "Choose the primary topic of the conversation. Use other if none fits.",
-            "criteria": DATASET_TOPICS,
-        }},
-    })
-    choice = answer["answers"]["dataset"]["choice"]
+    choice = choose_topic(decisions, state, "dataset",
+                          "Choose the primary topic of the conversation. Use other if none fits.", DATASET_TOPICS)
     if choice == "other":
-        return None
-    if choice not in DATASET_TOPICS:
-        raise ValueError("OpenJev returned an unknown dataset category")
+        return None, None
+    label = None
+    if choice == "home":
+        scope = choose_topic(decisions, state, "home_scope", "Choose the scope of this home conversation.", {
+            "generic": "General household, homelab, media, or finance topics without personal details about the user.",
+            "personal": "Details about the user's own life, such as family, relationships, preferences, "
+                        "feelings, or personal reflections.",
+        })
+        if scope == "personal":
+            label = user_label
     matches = [dataset["id"] for dataset in cognee.json("GET", "datasets") if dataset["name"] == choice]
     if len(matches) != 1:
         raise ValueError(f"The selected Cognee dataset {choice!r} is missing or ambiguous")
-    return matches[0]
+    return matches[0], label
 
 
 def cached_entries(cache, owner_id, session_id):
@@ -116,17 +132,17 @@ def copy_staged_notes(cognee, cache, lock, owner_id, conversation_id, entries):
     return copied
 
 
-def sync_conversation(cognee, decisions, cache, owner_id, messages, librechat_user_id, conversation_id):
+def sync_conversation(cognee, decisions, cache, owner_id, messages, librechat_user_id, conversation_id, user_label):
     conversation = {"user": librechat_user_id, "conversationId": conversation_id}
     if messages.count_documents({**conversation, "sender": "User"}, limit=2) < 2:
         return 0, 0
 
     lock_key = f"cognee-librechat-sync:{owner_id}:{conversation_id}"
     with cache.lock(lock_key, timeout=300, blocking_timeout=10) as lock:
-        return sync_locked_conversation(cognee, decisions, cache, lock, owner_id, messages, conversation)
+        return sync_locked_conversation(cognee, decisions, cache, lock, owner_id, messages, conversation, user_label)
 
 
-def sync_locked_conversation(cognee, decisions, cache, lock, owner_id, messages, conversation):
+def sync_locked_conversation(cognee, decisions, cache, lock, owner_id, messages, conversation, user_label):
     conversation_id = conversation["conversationId"]
     session = cognee.json("GET", f"sessions/{quote(conversation_id, safe='')}", missing_ok=True)
     if session is not None and session["user_id"] != owner_id:
@@ -149,7 +165,12 @@ def sync_locked_conversation(cognee, decisions, cache, lock, owner_id, messages,
                 "context": f"{MESSAGE_MARKER}{message['messageId']}",
                 "time": message["createdAt"].isoformat(),
             }
-            dataset_id = None if bound else classify_dataset(decisions, cognee, messages, conversation)
+            dataset_id = None
+            if not bound:
+                dataset_id, label = classify_dataset(decisions, cognee, messages, conversation, user_label)
+                if label:
+                    # Cognee pins the node set for subsequent entries in this session.
+                    entry["node_set"] = [label]
             store_entry(cognee, lock, conversation_id, entry, dataset_id)
             bound = True
             imported += 1
@@ -157,7 +178,7 @@ def sync_locked_conversation(cognee, decisions, cache, lock, owner_id, messages,
     return imported, copied
 
 
-def sync_sessions(cognee, decisions, cache, database, owner_id, librechat_user_id, cutoff):
+def sync_sessions(cognee, decisions, cache, database, owner_id, librechat_user_id, cutoff, user_label):
     conversations = database.conversations.find(
         {"user": librechat_user_id, "updatedAt": {"$gte": cutoff}}, {"conversationId": 1},
     )
@@ -168,7 +189,7 @@ def sync_sessions(cognee, decisions, cache, database, owner_id, librechat_user_i
             conversation_id = conversation["conversationId"]
             try:
                 count, notes = sync_conversation(
-                    cognee, decisions, cache, owner_id, database.messages, librechat_user_id, conversation_id,
+                    cognee, decisions, cache, owner_id, database.messages, librechat_user_id, conversation_id, user_label,
                 )
                 imported += count
                 copied += notes
@@ -193,14 +214,17 @@ def main():
         def sync_account(cognee, user):
             try:
                 email = user["email"].strip().lower()
-                with database.users.find({"email": email}, {"_id": 1}).limit(2) as matches:
+                with database.users.find({"email": email}, {"_id": 1, "name": 1}).limit(2) as matches:
                     users = list(matches)
                 if not users:
                     logging.info("No LibreChat account matches the configured Cognee email. Skipping session sync.")
                     return 0
                 if len(users) != 1:
                     raise ValueError("Multiple LibreChat accounts match the configured Cognee email")
-                return sync_sessions(cognee, decisions, cache, database, user["id"], str(users[0]["_id"]), cutoff)
+                account = users[0]
+                user_label = (account.get("name") or "").strip() or email
+                return sync_sessions(cognee, decisions, cache, database, user["id"], str(account["_id"]), cutoff,
+                                     user_label)
             except (PyMongoError, RedisError) as error:
                 logging.error("LibreChat session sync failed (%s)", type(error).__name__)
                 return 1
