@@ -7,7 +7,7 @@ that permission. Destroy revokes every grant managed by the workspace.
 ```hcl
 input      = "onprem/dynamic/cognee-owner"
 target     = "onprem/dynamic/cognee-recipient"
-dataset_id = "a1b2c3d4-5717-4562-b3fc-2c963f66afa6"
+dataset_path = "onprem/dynamic/dataset-home"
 permission = ["read", "share"]
 ```
 
@@ -16,7 +16,7 @@ permission = ["read", "share"]
 to grant and revoke access. That user needs `share` permission on the dataset.
 It uses the `target` token to resolve the recipient's Cognee user ID.
 
-Use the dataset UUID from Cognee. Supported permissions are `read`, `write`,
+Use the output path from `dataset-cognee`. Existing callers may supply `dataset_id` instead. Supported permissions are `read`, `write`,
 `delete`, and `share`. Use `[]` to revoke all grants in this workspace without
 destroying it.
 

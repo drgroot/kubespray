@@ -1,6 +1,18 @@
+data "vault_generic_secret" "dataset" {
+  count = var.dataset_path == null ? 0 : 1
+  path  = var.dataset_path
+
+  lifecycle {
+    postcondition {
+      condition     = can(regex(local.uuid_pattern, self.data["id"]))
+      error_message = "The Cognee dataset KV record must contain a valid dataset UUID in id."
+    }
+  }
+}
+
 locals {
   api_url      = "http://cognee.system-agents.svc.cluster.local:8000/api/v1"
-  dataset_id   = lower(var.dataset_id)
+  dataset_id   = lower(var.dataset_path == null ? var.dataset_id : nonsensitive(data.vault_generic_secret.dataset[0].data["id"]))
   principal_id = nonsensitive(jsondecode(data.terracurl_request.target.sensitive_response).id)
   grant_url    = "${local.api_url}/permissions/datasets/${local.principal_id}"
 }

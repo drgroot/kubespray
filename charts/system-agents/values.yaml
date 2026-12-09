@@ -134,6 +134,31 @@ crossplane:
         - key: output
           value: onprem/dynamic/cognee-tenant-mmm
 
+    cognee-dataset-tenant-mmm:
+      enabled: true
+      type: dataset
+      provider: cognee
+      name: tenant-mmm
+      vars:
+        - key: input
+          value: onprem/vendor/cognee
+        - key: output
+          value: onprem/dynamic/cognee-dataset-tenant-mmm
+
+    cognee-dataset-tenant-mmm-grant:
+      enabled: true
+      type: datasetgrant
+      provider: cognee
+      vars:
+        - key: input
+          value: onprem/vendor/cognee
+        - key: target
+          value: onprem/dynamic/cognee-tenant-mmm
+        - key: dataset_path
+          value: onprem/dynamic/cognee-dataset-tenant-mmm
+        - key: permission
+          value: '["read","write","delete"]'
+
     librechat-models:
       enabled: true
       type: model
