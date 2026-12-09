@@ -18,7 +18,6 @@ librechat:
     memoryMi: 256
   chatModels:
     - gpt-6-luna
-    - codex-gpt-6-luna
   tokenRates:
     # Keep LibreChat's Luna rates when overriding its context window.
     gpt-6-luna:
