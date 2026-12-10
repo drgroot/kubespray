@@ -135,7 +135,7 @@ def destination_datasets(cognee):
     return destinations
 
 
-def import_message(cognee, decisions, destinations, message_id, raw):
+def import_message(cognee, decisions, destinations, node_sets, message_id, raw):
     headers, body = message_text(raw)
     category = choose_topic(
         decisions,
@@ -155,7 +155,7 @@ def import_message(cognee, decisions, destinations, message_id, raw):
         files={"data": (f"email-{message_id}.txt", content.encode(), "text/plain")},
         data={
             "datasetId": destinations[category],
-            "node_set": NODESET,
+            "node_set": node_sets,
             "external_metadata": json.dumps([{SOURCE_KEY: {"id": message_id, "category": category}}]),
         },
     )
@@ -171,6 +171,10 @@ def sync(mail, cognee, decisions, username, password):
         return 0
 
     destinations = destination_datasets(cognee)
+    account_email = cognee.json("GET", "users/me")["email"].strip().lower()
+    if not account_email:
+        raise ValueError("Cognee did not return an email for the importing account")
+    node_sets = [NODESET, account_email]
     imported = set()
     document_ids = {}
     for category, dataset_id in destinations.items():
@@ -194,7 +198,7 @@ def sync(mail, cognee, decisions, username, password):
             failed += 1
             continue
         try:
-            category, data_id = import_message(cognee, decisions, destinations, message_id, raw)
+            category, data_id = import_message(cognee, decisions, destinations, node_sets, message_id, raw)
             if data_id is not None:
                 document_ids[category].add(data_id)
             counts[category] += 1
