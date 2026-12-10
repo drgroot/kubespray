@@ -11,11 +11,10 @@ from uuid import UUID
 
 import requests
 
-from api import Api
+from api import Api, COMPLETED, cognify_pending
 from extract import extract, extraction_type
 
 
-COMPLETED = {"PipelineRunCompleted", "PipelineRunAlreadyCompleted"}
 UPDATED = {"incremental", "full_rebuild", "unchanged"}
 SOURCE_KEY = "filebrowser_source"
 
@@ -169,24 +168,6 @@ def sync_document(cognee, dataset_id, source, path, entry, existing):
     if (result or {}).get("status") not in COMPLETED or len(result.get("data_ids", [])) != 1:
         raise ValueError("Cognee did not confirm the addition")
     return "added", result["data_ids"][0]
-
-
-def cognify_pending(cognee, dataset_id, document_ids):
-    if not document_ids:
-        return
-
-    def pending():
-        status = cognee.json("GET", f"datasets/{dataset_id}/processing-status")
-        completed = {item["id"] for item in status["items"] if item["completed"]}
-        return document_ids - completed
-
-    if pending():
-        result = cognee.json("POST", "cognify", timeout=1800, json={
-            "dataset_ids": [dataset_id],
-            "run_in_background": False,
-        })
-        if (result or {}).get(dataset_id, {}).get("status") not in COMPLETED or pending():
-            raise ValueError("Cognee did not confirm indexing completion")
 
 
 def sync_dataset(cognee, name, source, roots):

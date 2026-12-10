@@ -1,0 +1,83 @@
+{{- $email := .Values.cognee.pipelines.email -}}
+{{- if $email.enabled -}}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cognee-email-sync
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  data:
+    - secretKey: app-password
+      remoteRef:
+        key: vendor/apple
+        property: yusuf-app-password
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cognee-email-sync
+spec:
+  schedule: {{ $email.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 10800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: cognee-email-sync
+        spec:
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: cluster-docker-secrets
+          containers:
+            - name: sync
+              image: {{ .Values.cognee.pipelines.image | quote }}
+              imagePullPolicy: Always
+              args: [/app/email_sync.py]
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+                allowPrivilegeEscalation: false
+              env:
+                - name: ICLOUD_USERNAME
+                  value: {{ required "cognee.pipelines.email.username is required" $email.username | quote }}
+                - name: ICLOUD_APP_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: cognee-email-sync
+                      key: app-password
+                - name: COGNEE_API_URL
+                  value: http://cognee:8000/api/v1
+                - name: COGNEE_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: cognee-rebuild
+                      key: api-key
+                - name: LITELLM_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: cognee-cnpg-connections
+                      key: LITELLM_URL
+                - name: LITELLM_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: cognee-cnpg-connections
+                      key: LITELLM_API_KEY
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+{{- end }}

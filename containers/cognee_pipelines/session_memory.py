@@ -11,7 +11,7 @@ from redis import Redis
 from redis.exceptions import RedisError
 from requests import RequestException
 
-from api import Api, run_for_accounts
+from api import Api, choose_topic, run_for_accounts
 
 
 MESSAGE_MARKER = "LibreChat messageId: "
@@ -55,22 +55,6 @@ def pending_filter(messages, conversation, entries):
     if has_checkpoint:
         raise ValueError("No recent import checkpoint still exists in LibreChat")
     return conversation
-
-
-def choose_topic(decisions, state, question, instructions, criteria):
-    answer = decisions.json("POST", "systemone", timeout=90, json={
-        "model": "openjev-4b",
-        "state": state,
-        "questions": {question: {
-            "type": "choice",
-            "instructions": instructions,
-            "criteria": criteria,
-        }},
-    })
-    choice = answer["answers"][question]["choice"]
-    if choice not in criteria:
-        raise ValueError(f"OpenJev returned an unknown {question} choice")
-    return choice
 
 
 def classify_dataset(decisions, cognee, messages, conversation, user_label):
