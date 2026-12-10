@@ -22,10 +22,31 @@ MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=
 QueryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 
 
+def load_account_tokens() -> dict[str, str]:
+    accounts = {}
+    for name, value in os.environ.items():
+        if not name.startswith("COGNEE_") or not name.endswith("_EMAIL"):
+            continue
+        email = value.strip().lower()
+        token = os.environ.get(f"{name.removesuffix('_EMAIL')}_TOKEN", "").strip()
+        if not email or not token:
+            continue
+        if email in accounts:
+            raise ValueError("Multiple Cognee credentials are configured for the same email.")
+        accounts[email] = token
+    return accounts
+
+
+account_tokens = load_account_tokens()
+
+
 async def post(path: str, **kwargs):
-    key = get_http_headers().get("x-api-key")
+    email = get_http_headers().get("x-librechat-user-email", "").strip().lower()
+    if not email:
+        raise ToolError("LibreChat did not provide an email for Cognee Memory.")
+    key = account_tokens.get(email)
     if not key:
-        raise ToolError("Set your personal Cognee API key in LibreChat's MCP settings.")
+        raise ToolError("Cognee Memory has no account credential configured for your LibreChat email.")
 
     try:
         async with httpx.AsyncClient(base_url=api_url, timeout=275) as client:
@@ -34,7 +55,7 @@ async def post(path: str, **kwargs):
         raise ToolError("Cognee could not be reached or did not respond in time.") from error
 
     if response.status_code in (401, 403):
-        raise ToolError("Cognee refused access. Check your personal Cognee API key and permissions.")
+        raise ToolError("Cognee refused access for your account. Ask an administrator to check your credential and permissions.")
     return response
 
 
