@@ -1,3 +1,4 @@
+import json
 import os
 from typing import Annotated
 from uuid import UUID
@@ -65,6 +66,26 @@ def result(response: httpx.Response):
     return response.json()
 
 
+def personal_memory_account(hit: dict, email: str) -> str:
+    # The LibreChat session importer tags personal memories with the account's
+    # profile name, which is its email on this deployment. Other tags are topics.
+    raw = hit.get("raw")
+    metadata = raw.get("external_metadata") if isinstance(raw, dict) else None
+    if isinstance(metadata, str):
+        try:
+            metadata = json.loads(metadata)
+        except ValueError:
+            return "unknown"
+    tags = metadata.get("node_set") if isinstance(metadata, dict) else None
+    if not isinstance(tags, list):
+        return "unknown"
+
+    tagged_accounts = {tag.strip().lower() for tag in tags if isinstance(tag, str)} & account_tokens.keys()
+    if len(tagged_accounts) != 1:
+        return "unknown"
+    return "signed_in_account" if email in tagged_accounts else "another_account"
+
+
 @app.tool
 async def remember(
     text: MemoryText,
@@ -105,7 +126,7 @@ async def recall(
         Field(description="Dataset name or UUID. Use a UUID for shared datasets. Omit to search all readable datasets."),
     ] | None = None,
 ):
-    """Search Cognee datasets you have permission to read."""
+    """Search readable Cognee datasets. Use the signed-in username and personal memory account tags to attribute results from shared conversations."""
     if search_code:
         payload = {
             "query": query,
@@ -123,9 +144,16 @@ async def recall(
         else:
             payload["datasetIds"] = [str(dataset_id)]
     response = await post("/api/v1/recall", json=payload)
-    if response.status_code == 404:
-        return []
-    return result(response)
+    hits = [] if response.status_code == 404 else result(response)
+    if search_code:
+        return hits
+    headers = get_http_headers()
+    email = headers.get("x-librechat-user-email", "").strip().lower()
+    username = headers.get("x-librechat-user-username", "").strip()
+    return {
+        "signed_in_username": username if username != "{{LIBRECHAT_USER_USERNAME}}" and username else None,
+        "results": [{**hit, "personal_memory_account": personal_memory_account(hit, email)} for hit in hits],
+    }
 
 
 @app.tool

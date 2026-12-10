@@ -181,6 +181,7 @@ spec:
                 requiresOAuth: false
                 requestHeaders:
                   X-LibreChat-User-Email: '{{ `{{LIBRECHAT_USER_EMAIL}}` }}'
+                  X-LibreChat-User-Username: '{{ `{{LIBRECHAT_USER_USERNAME}}` }}'
                   X-Cognee-Conversation-Id: '{{ `{{LIBRECHAT_BODY_CONVERSATIONID}}` }}'
               media:
                 type: streamable-http
@@ -247,6 +248,12 @@ spec:
                   preset:
                     endpoint: LiteLLM
                     model: {{ $model | quote }}
+                    promptPrefix: >-
+                      Use Memory recall's signed_in_username for identity. Call recall if needed.
+                      In recalled chats, “I” and “you” refer to the original speaker and addressee.
+                      Use personal_memory_account for attribution. Missing tags mean unknown.
+                      Require evidence linked to the signed-in account for personal claims, including claims from earlier replies.
+                      If attribution is unclear, ask one brief clarifying question.
                 {{- end }}
             endpoints:
               custom:
