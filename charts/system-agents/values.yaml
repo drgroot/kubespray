@@ -18,6 +18,7 @@ librechat:
     memoryMi: 256
   chatModels:
     - gpt-6-luna
+  titleModel: codex-gpt-6-luna
   tokenRates:
     # Keep LibreChat's Luna rates when overriding its context window.
     gpt-6-luna:
@@ -172,7 +173,7 @@ crossplane:
         - key: input
           value: onprem/dynamic/litellm
         - key: model
-          value: '{{ append .Values.librechat.chatModels .Values.librechat.embeddingModel | join "," }}'
+          value: '{{ concat .Values.librechat.chatModels (list .Values.librechat.titleModel .Values.librechat.embeddingModel) | uniq | join "," }}'
         - key: enable_expire
           value: "48"
         - key: output

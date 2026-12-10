@@ -265,6 +265,7 @@ spec:
                   tokenConfig: {{ . | toJson }}
                   {{- end }}
                   titleConvo: true
+                  titleModel: {{ .Values.librechat.titleModel | quote }}
         mongodb:
           enabled: true
           fullnameOverride: librechat-mongodb
