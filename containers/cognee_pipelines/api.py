@@ -4,6 +4,9 @@ import os
 import requests
 
 
+COMPLETED = {"PipelineRunCompleted", "PipelineRunAlreadyCompleted"}
+
+
 class Api:
     def __init__(self, url, headers):
         self.url = url.rstrip("/")
@@ -28,6 +31,40 @@ class Api:
             return None
         with response:
             return response.json() if response.content else None
+
+
+def choose_topic(decisions, state, question, instructions, criteria):
+    answer = decisions.json("POST", "systemone", timeout=90, json={
+        "model": "openjev-4b",
+        "state": state,
+        "questions": {question: {
+            "type": "choice",
+            "instructions": instructions,
+            "criteria": criteria,
+        }},
+    })
+    choice = answer["answers"][question]["choice"]
+    if choice not in criteria:
+        raise ValueError(f"OpenJev returned an unknown {question} choice")
+    return choice
+
+
+def cognify_pending(cognee, dataset_id, document_ids):
+    if not document_ids:
+        return
+
+    def pending():
+        status = cognee.json("GET", f"datasets/{dataset_id}/processing-status")
+        completed = {item["id"] for item in status["items"] if item["completed"]}
+        return document_ids - completed
+
+    if pending():
+        result = cognee.json("POST", "cognify", timeout=1800, json={
+            "dataset_ids": [dataset_id],
+            "run_in_background": False,
+        })
+        if (result or {}).get(dataset_id, {}).get("status") not in COMPLETED or pending():
+            raise ValueError("Cognee did not confirm indexing completion")
 
 
 def run_for_accounts(process):
