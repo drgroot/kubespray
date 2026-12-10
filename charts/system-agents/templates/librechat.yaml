@@ -179,14 +179,9 @@ spec:
                 url: "http://cognee-mcp.{{ .Release.Namespace }}.svc.cluster.local:8000/mcp"
                 timeout: 300000
                 requiresOAuth: false
-                headers:
-                  X-Api-Key: '{{ `{{COGNEE_API_KEY}}` }}'
                 requestHeaders:
+                  X-LibreChat-User-Email: '{{ `{{LIBRECHAT_USER_EMAIL}}` }}'
                   X-Cognee-Conversation-Id: '{{ `{{LIBRECHAT_BODY_CONVERSATIONID}}` }}'
-                customUserVars:
-                  COGNEE_API_KEY:
-                    title: Cognee API key
-                    description: Enter your personal Cognee API key to access your own memories.
               media:
                 type: streamable-http
                 url: "http://arr-mcp.media.svc.cluster.local:6060/mcp"
