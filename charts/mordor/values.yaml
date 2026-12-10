@@ -33,7 +33,7 @@ crossplane:
         - key: model
           value: '{{ .Values.mcpGateway.env.LITELLM_IMAGE_MODEL }}'
         - key: enable_expire
-          value: "false"
+          value: "48"
         - key: output
           value: onprem/dynamic/mcp-gateway-image
 

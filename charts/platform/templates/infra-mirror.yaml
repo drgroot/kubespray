@@ -23,11 +23,12 @@ kind: ExternalSecret
 metadata:
   name: docker-mirror-credentials
 spec:
-  refreshPolicy: CreatedOnce
+  refreshPolicy: Periodic
+  refreshInterval: 48h
   target:
-    name: docker-mirror-credentials
+    # The original docker-mirror-credentials Secret is immutable.
+    name: docker-mirror-login
     creationPolicy: Orphan
-    immutable: true
     template:
       engineVersion: v2
       mergePolicy: Merge
@@ -61,13 +62,13 @@ metadata:
 spec:
   updatePolicy: Replace
   deletionPolicy: None
-  refreshInterval: 1h
+  refreshInterval: 5m
   secretStoreRefs:
     - name: vault
       kind: ClusterSecretStore
   selector:
     secret:
-      name: docker-mirror-credentials
+      name: docker-mirror-login
   template:
     engineVersion: v2
     data:
@@ -126,7 +127,7 @@ kind: Deployment
 metadata:
   name: docker-pull
   annotations:
-    secret.reloader.stakater.com/reload: docker-mirror-credentials,docker-pull-auth
+    secret.reloader.stakater.com/reload: docker-mirror-login,docker-pull-auth
 spec:
   replicas: 1
   selector:
@@ -206,7 +207,7 @@ spec:
         - name: htpasswd
           secret:
             defaultMode: 420
-            secretName: docker-mirror-credentials
+            secretName: docker-mirror-login
 ---
 apiVersion: v1
 kind: Service
