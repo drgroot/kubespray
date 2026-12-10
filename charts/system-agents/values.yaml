@@ -169,7 +169,7 @@ crossplane:
         - key: model
           value: '{{ append .Values.librechat.chatModels .Values.librechat.embeddingModel | join "," }}'
         - key: enable_expire
-          value: "false"
+          value: "48"
         - key: output
           value: onprem/dynamic/librechat-litellm
 
@@ -184,7 +184,7 @@ crossplane:
         - key: model
           value: '{{ concat (list .Values.cognee.chatModel .Values.cognee.embeddingModel) (.Values.cognee.additionalModels | default (list)) | join "," }}'
         - key: enable_expire
-          value: "false"
+          value: "48"
         - key: output
           value: onprem/dynamic/cognee-litellm
 
