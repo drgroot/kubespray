@@ -9,7 +9,7 @@ versions:
   argocd: v3.6.4
   authelia: 0.11.23
   gitea: 12.7.0
-  coder: 2.40.0
+  coder: 2.40.1
   giteaActions: 0.1.4
   redis: 8
   registry: 3.1
