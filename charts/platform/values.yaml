@@ -472,7 +472,7 @@ crossplane:
         - key: openbao_addr
           value: https://vault.{{ .Values.domains.external }}
         - key: path
-          value: onprem/data/vendor/docker,onprem/data/dynamic/docker-mirror,onprem/data/vendor/selfhosted-app-tokens,servc/data/iac/coder-onpremise
+          value: onprem/data/vendor/docker,onprem/data/dynamic/docker-mirror,onprem/data/vendor/selfhosted-app-tokens,servc/data/iac/coder-onpremise,onprem/data/vendor/cognee
         - key: capabilities
           value: read
         - key: allow_token_creation
