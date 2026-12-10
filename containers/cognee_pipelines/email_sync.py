@@ -17,7 +17,6 @@ from api import Api, COMPLETED, choose_topic, cognify_pending
 
 MAILBOX = "INBOX"
 MESSAGE_LIMIT = 50
-DATASET = "email"
 NODESET = "email"
 SOURCE_KEY = "icloud_email"
 CATEGORIES = {
@@ -125,7 +124,18 @@ def find_imported(cognee, dataset_id, message_ids):
     return document_ids
 
 
-def import_message(cognee, decisions, dataset_id, message_id, raw):
+def destination_datasets(cognee):
+    datasets = cognee.json("GET", "datasets")
+    destinations = {}
+    for name in ("home", "servc"):
+        matches = [dataset["id"] for dataset in datasets if dataset["name"] == name]
+        if len(matches) != 1:
+            raise ValueError(f"Expected one accessible Cognee dataset named {name}")
+        destinations[name] = str(UUID(matches[0]))
+    return destinations
+
+
+def import_message(cognee, decisions, destinations, message_id, raw):
     headers, body = message_text(raw)
     category = choose_topic(
         decisions,
@@ -136,19 +146,22 @@ def import_message(cognee, decisions, dataset_id, message_id, raw):
         "Use servc for actual work correspondence and home for other legitimate personal or household mail.",
         CATEGORIES,
     )
+    if category == "junk":
+        return category, None
+
     content = f"Email import ID: {message_id}\nCategory: {category}\n{headers}\n\n{body}"
     result = cognee.json(
         "POST", "add", timeout=120,
         files={"data": (f"email-{message_id}.txt", content.encode(), "text/plain")},
         data={
-            "datasetId": dataset_id,
+            "datasetId": destinations[category],
             "node_set": NODESET,
             "external_metadata": json.dumps([{SOURCE_KEY: {"id": message_id, "category": category}}]),
         },
     )
     if (result or {}).get("status") not in COMPLETED or len(result.get("data_ids", [])) != 1:
         raise ValueError("Cognee did not confirm the email upload")
-    return result["data_ids"][0]
+    return category, result["data_ids"][0]
 
 
 def sync(mail, cognee, decisions, username, password):
@@ -157,10 +170,16 @@ def sync(mail, cognee, decisions, username, password):
         logging.info("iCloud inbox is empty")
         return 0
 
-    dataset_id = str(UUID(cognee.json("POST", "datasets", json={"name": DATASET})["id"]))
-    imported = find_imported(cognee, dataset_id, messages.keys())
-    document_ids = set(imported.values())
-    added = failed = 0
+    destinations = destination_datasets(cognee)
+    imported = set()
+    document_ids = {}
+    for category, dataset_id in destinations.items():
+        existing = find_imported(cognee, dataset_id, messages.keys())
+        imported.update(existing)
+        document_ids[category] = set(existing.values())
+
+    counts = dict.fromkeys(CATEGORIES, 0)
+    failed = 0
     for message_id, uid in messages.items():
         if message_id in imported:
             continue
@@ -175,14 +194,24 @@ def sync(mail, cognee, decisions, username, password):
             failed += 1
             continue
         try:
-            document_ids.add(import_message(cognee, decisions, dataset_id, message_id, raw))
-            added += 1
+            category, data_id = import_message(cognee, decisions, destinations, message_id, raw)
+            if data_id is not None:
+                document_ids[category].add(data_id)
+            counts[category] += 1
         except (KeyError, TypeError, ValueError, RequestException) as error:
             logging.error("Email UID %d could not be imported (%s)", uid, type(error).__name__)
             failed += 1
 
-    cognify_pending(cognee, dataset_id, document_ids)
-    logging.info("Email sync added=%d already imported=%d failed=%d", added, len(imported), failed)
+    for category, dataset_id in destinations.items():
+        try:
+            cognify_pending(cognee, dataset_id, document_ids[category])
+        except (KeyError, TypeError, ValueError, RequestException) as error:
+            logging.error("Email indexing failed for %s (%s)", category, type(error).__name__)
+            failed += 1
+    logging.info(
+        "Email sync home=%d servc=%d junk skipped=%d already imported=%d failures=%d",
+        counts["home"], counts["servc"], counts["junk"], len(imported), failed,
+    )
     return int(failed > 0)
 
 
