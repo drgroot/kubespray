@@ -162,10 +162,12 @@ def sync_locked_conversation(cognee, decisions, cache, lock, owner_id, messages,
     return imported, copied
 
 
-def sync_sessions(cognee, decisions, cache, database, owner_id, librechat_user_id, cutoff, user_label):
-    conversations = database.conversations.find(
-        {"user": librechat_user_id, "updatedAt": {"$gte": cutoff}}, {"conversationId": 1},
-    )
+def sync_sessions(cognee, decisions, cache, database, owner_id, librechat_user_id, cutoff, user_label,
+                  *, include_temporary=True):
+    query = {"user": librechat_user_id, "updatedAt": {"$gte": cutoff}}
+    if not include_temporary:
+        query["isTemporary"] = {"$ne": True}
+    conversations = database.conversations.find(query, {"conversationId": 1})
     scanned = imported = copied = failed = 0
     with conversations:
         for conversation in conversations:
@@ -194,6 +196,7 @@ def main():
     ):
         database = mongo.get_default_database()
         cutoff = datetime.now(UTC) - timedelta(days=7)
+        yusuf_email = os.environ.get("COGNEE_YUSUF_EMAIL", "").strip().lower()
 
         def sync_account(cognee, user):
             try:
@@ -207,8 +210,10 @@ def main():
                     raise ValueError("Multiple LibreChat accounts match the configured Cognee email")
                 account = users[0]
                 user_label = (account.get("name") or "").strip() or email
-                return sync_sessions(cognee, decisions, cache, database, user["id"], str(account["_id"]), cutoff,
-                                     user_label)
+                return sync_sessions(
+                    cognee, decisions, cache, database, user["id"], str(account["_id"]), cutoff, user_label,
+                    include_temporary=email != yusuf_email,
+                )
             except (PyMongoError, RedisError) as error:
                 logging.error("LibreChat session sync failed (%s)", type(error).__name__)
                 return 1
