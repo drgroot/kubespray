@@ -79,6 +79,19 @@ crossplane:
         - key: output
           value: 'onprem/{{ .Values.comfyuiModelSync.secretPath }}'
 
+    openbao-oidc-yusuf-s3-comfyui-models:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: yusuf
+      vars:
+        - key: manage_identity
+          value: "false"
+        - key: path
+          value: 'onprem/data/{{ .Values.comfyuiModelSync.secretPath }}'
+        - key: capabilities
+          value: read
+
     postgres-cnpg-affine:
       enabled: true
       type: postgres
