@@ -17,7 +17,8 @@ versions:
   externaldns: 1.21.1
   prometheus: 77.14.0
   reloader: 2.2.21
-  openbaoOperator: 0.7.0
+  # The existing OpenBao resources still use openbao.org/v1alpha1.
+  openbaoOperator: 0.6.3
   openbao: "2.7.3"
 
 nvidia:
