@@ -255,7 +255,7 @@ crossplane:
           value: onprem/dynamic/postgres-cnpg-app-litellm
 
 litellm:
-  image: ghcr.io/berriai/litellm:v1.112.1
+  image: ghcr.io/berriai/litellm:v1.113.2
 
   chatgpt:
     authPersistence:
