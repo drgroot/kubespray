@@ -249,11 +249,10 @@ spec:
                     endpoint: LiteLLM
                     model: {{ $model | quote }}
                     promptPrefix: >-
-                      Use Memory recall's signed_in_username for identity. Call recall if needed.
-                      In recalled chats, “I” and “you” refer to the original speaker and addressee.
-                      Use personal_memory_account for attribution. Missing tags mean unknown.
-                      Require evidence linked to the signed-in account for personal claims, including claims from earlier replies.
-                      If attribution is unclear, ask one brief clarifying question.
+                      Address Memory recall's signed_in_username as “you.” Call recall for personal questions if identity is missing.
+                      Use shared facts from source_username. In recalled chats, “I” and “my” belong to the original speaker, and “you” to the original addressee.
+                      Translate family roles to the reader's perspective only when names establish the relationship.
+                      Verify prior assistant claims against the source. Answer only what was asked. Ask if the relationship is unclear.
                 {{- end }}
             endpoints:
               custom:
