@@ -18,12 +18,11 @@ app = FastMCP(
     ),
 )
 api_url = os.environ["COGNEE_BASE_URL"]
-memory_dataset = "librechat_memories"
 MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16000)]
 QueryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 
 
-def load_account_tokens() -> dict[str, str]:
+def load_accounts() -> dict[str, tuple[str, str]]:
     accounts = {}
     for name, value in os.environ.items():
         if not name.startswith("COGNEE_") or not name.endswith("_EMAIL"):
@@ -34,20 +33,22 @@ def load_account_tokens() -> dict[str, str]:
             continue
         if email in accounts:
             raise ValueError("Multiple Cognee credentials are configured for the same email.")
-        accounts[email] = token
+        username = name.removeprefix("COGNEE_").removesuffix("_EMAIL").lower()
+        accounts[email] = (username, token)
     return accounts
 
 
-account_tokens = load_account_tokens()
+accounts = load_accounts()
 
 
 async def post(path: str, **kwargs):
     email = get_http_headers().get("x-librechat-user-email", "").strip().lower()
     if not email:
         raise ToolError("LibreChat did not provide an email for Cognee Memory.")
-    key = account_tokens.get(email)
-    if not key:
+    account = accounts.get(email)
+    if not account:
         raise ToolError("Cognee Memory has no account credential configured for your LibreChat email.")
+    _, key = account
 
     try:
         async with httpx.AsyncClient(base_url=api_url, timeout=275) as client:
@@ -66,7 +67,7 @@ def result(response: httpx.Response):
     return response.json()
 
 
-def personal_memory_account(hit: dict, email: str) -> str:
+def source_email(hit: dict) -> str | None:
     # The LibreChat session importer tags personal memories with the account's
     # profile name, which is its email on this deployment. Other tags are topics.
     raw = hit.get("raw")
@@ -75,15 +76,13 @@ def personal_memory_account(hit: dict, email: str) -> str:
         try:
             metadata = json.loads(metadata)
         except ValueError:
-            return "unknown"
+            return None
     tags = metadata.get("node_set") if isinstance(metadata, dict) else None
     if not isinstance(tags, list):
-        return "unknown"
+        return None
 
-    tagged_accounts = {tag.strip().lower() for tag in tags if isinstance(tag, str)} & account_tokens.keys()
-    if len(tagged_accounts) != 1:
-        return "unknown"
-    return "signed_in_account" if email in tagged_accounts else "another_account"
+    tagged_accounts = {tag.strip().lower() for tag in tags if isinstance(tag, str)} & accounts.keys()
+    return tagged_accounts.pop() if len(tagged_accounts) == 1 else None
 
 
 @app.tool
@@ -126,7 +125,7 @@ async def recall(
         Field(description="Dataset name or UUID. Use a UUID for shared datasets. Omit to search all readable datasets."),
     ] | None = None,
 ):
-    """Search readable Cognee datasets. Use the signed-in username and personal memory account tags to attribute results from shared conversations."""
+    """Search readable memories. Use signed_in_username as the reader and source_username to identify whose account supplied each result."""
     if search_code:
         payload = {
             "query": query,
@@ -150,16 +149,22 @@ async def recall(
     headers = get_http_headers()
     email = headers.get("x-librechat-user-email", "").strip().lower()
     username = headers.get("x-librechat-user-username", "").strip()
+    results = []
+    for hit in hits:
+        owner_email = source_email(hit)
+        source_username, account = None, "unknown"
+        if owner_email:
+            source_username = accounts[owner_email][0]
+            account = "signed_in_account" if owner_email == email else "another_account"
+        results.append({
+            **{key: value for key, value in hit.items() if key not in {"raw", "system_prompt"}},
+            "source_username": source_username,
+            "personal_memory_account": account,
+        })
     return {
         "signed_in_username": username if username != "{{LIBRECHAT_USER_USERNAME}}" and username else None,
-        "results": [{**hit, "personal_memory_account": personal_memory_account(hit, email)} for hit in hits],
+        "results": results,
     }
-
-
-@app.tool
-async def forget(data_id: UUID):
-    """Remove a specific saved item by its Cognee data ID."""
-    return result(await post("/api/v1/forget", json={"dataset": memory_dataset, "data_id": str(data_id)}))
 
 
 @app.custom_route("/health", methods=["GET"])
