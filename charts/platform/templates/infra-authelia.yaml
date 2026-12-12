@@ -128,6 +128,7 @@ spec:
     targetRevision: {{ .Values.versions.authelia }}
     helm:
       releaseName: authelia
+      skipSchemaValidation: true
       values: |-
         image:
           pullSecrets:
