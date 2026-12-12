@@ -8,7 +8,7 @@ storage:
   nobackup: thorin-nobackup
 
 librechat:
-  chartVersion: "3.2.3"
+  chartVersion: "3.2.4"
   postgres:
     database: librechat-vectordb
     secretName: librechat-cnpg-secrets
