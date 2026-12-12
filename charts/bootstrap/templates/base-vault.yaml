@@ -53,6 +53,22 @@ spec:
     {{- toYaml .Values.openbao.resources | nindent 4 }}
   configuration:
     ui: true
+  {{- if and .Values.openbao.backup.enabled .Values.openbao.backup.endpoint .Values.openbao.backup.region }}
+  backup:
+    schedule: {{ .Values.openbao.backup.schedule | quote }}
+    jwtAuthRole: openbao-operator-backup
+    target:
+      provider: s3
+      endpoint: {{ .Values.openbao.backup.endpoint | quote }}
+      bucket: {{ .Values.openbao.backup.bucket | quote }}
+      pathPrefix: {{ .Values.openbao.backup.pathPrefix | quote }}
+      s3:
+        region: {{ .Values.openbao.backup.region | quote }}
+      credentialsSecretRef:
+        name: openbao-backup-credentials
+    retention:
+      {{- toYaml .Values.openbao.backup.retention | nindent 6 }}
+  {{- end }}
   service:
     type: ClusterIP
   tls:
@@ -187,6 +203,47 @@ spec:
               name: {{ .Values.openbao.admin.serviceAccountName }}
               audiences:
                 - {{ .Values.openbao.admin.audience | quote }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: openbao-backup-credentials
+  namespace: {{ .Values.openbao.namespace }}
+spec:
+  secretStoreRef:
+    kind: SecretStore
+    name: {{ .Values.openbao.name }}
+  target:
+    name: openbao-backup-credentials
+    template:
+      engineVersion: v2
+      data:
+        accessKeyId: {{ "{{ .accesskey }}" | quote }}
+        secretAccessKey: {{ "{{ .secretkey }}" | quote }}
+        endpoint: {{ "{{ .endpoint }}" | quote }}
+        region: {{ "{{ .region }}" | quote }}
+        bucket: {{ "{{ .bucket }}" | quote }}
+  data:
+    - secretKey: accesskey
+      remoteRef:
+        key: dynamic/s3-openbao-backups
+        property: accesskey
+    - secretKey: secretkey
+      remoteRef:
+        key: dynamic/s3-openbao-backups
+        property: secretkey
+    - secretKey: endpoint
+      remoteRef:
+        key: dynamic/s3-openbao-backups
+        property: blob-url
+    - secretKey: region
+      remoteRef:
+        key: dynamic/s3-openbao-backups
+        property: region
+    - secretKey: bucket
+      remoteRef:
+        key: dynamic/s3-openbao-backups
+        property: bucket
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

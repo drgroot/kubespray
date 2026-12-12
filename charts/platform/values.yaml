@@ -765,6 +765,19 @@ crossplane:
         - key: lifecyle
           value: "true"
 
+    s3-openbao-backups:
+      enabled: true
+      type: s3
+      provider: b2
+      name: thorin-openbao-backups
+      vars:
+        - key: input
+          value: onprem/vendor/blackblaze
+        - key: output
+          value: onprem/dynamic/s3-openbao-backups
+        - key: lifecyle
+          value: "true"
+
     s3-thanos:
       enabled: true
       type: s3
