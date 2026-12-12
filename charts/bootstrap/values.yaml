@@ -18,7 +18,7 @@ versions:
   prometheus: 77.14.0
   reloader: 2.2.21
   # The existing OpenBao resources still use openbao.org/v1alpha1.
-  openbaoOperator: 0.6.3
+  openbaoOperator: 0.7.0
   openbao: "2.7.3"
 
 nvidia:
