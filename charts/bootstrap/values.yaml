@@ -2,7 +2,7 @@ project: bootstrap
 
 versions:
   nvidia: v26.7.3
-  envoy: 1.10.0
+  envoy: 1.10.1
   kubeVip: v1.3.2
   crossplane: 2.5.0
   crossplaneOpenTofu: v1.2.0
