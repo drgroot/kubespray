@@ -101,7 +101,7 @@ actionsVerions:
   # renovate: datasource=github-tags depName=actions/setup-python
   setupPython: "v7"
   # renovate: datasource=github-tags depName=dcarbone/install-jq-action
-  setupJq: "v3.2.0"
+  setupJq: "v4.0.1"
   # renovate: datasource=github-tags depName=docker/setup-buildx-action
   setupBuildx: "v4"
   # renovate: datasource=github-tags depName=docker/setup-qemu-action
