@@ -1,0 +1,112 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .Values.project }}-postiz
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+  destination:
+    namespace: {{ .Release.Namespace }}
+    server: "https://kubernetes.default.svc"
+  project: {{ .Values.project }}
+  sources:
+    - path: charts/template-single
+      repoURL: https://github.com/drgroot/kubespray.git
+      targetRevision: HEAD
+      helm:
+        values: |
+          pvc:
+            storageClass: {{ .Values.storage.nobackup }}
+          route:
+            host: postiz.{{ .Values.domains.external }}
+            hosts: []
+        valueFiles:
+          - $values/charts/mordor/postiz.values.yaml
+    - repoURL: https://github.com/drgroot/kubespray.git
+      targetRevision: HEAD
+      ref: values
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: postiz
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault
+    kind: ClusterSecretStore
+  target:
+    name: postiz
+    template:
+      engineVersion: v2
+      data:
+        MAIN_URL: https://postiz.{{ .Values.domains.external }}
+        FRONTEND_URL: https://postiz.{{ .Values.domains.external }}
+        NEXT_PUBLIC_BACKEND_URL: https://postiz.{{ .Values.domains.external }}/api
+        DATABASE_URL: {{ "{{ .database }}" | quote }}
+        JWT_SECRET: {{ "{{ .jwt }}" | quote }}
+        REDIS_URL: {{ "{{ .redis }}/2" | quote }}
+  data:
+    - secretKey: database
+      remoteRef:
+        key: dynamic/postgres-cnpg-app-postiz
+        property: url
+    - secretKey: jwt
+      remoteRef:
+        key: dynamic/postiz-credentials
+        property: jwt
+    - secretKey: redis
+      remoteRef:
+        key: dynamic/redis
+        property: url
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: postiz-temporal
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault
+    kind: ClusterSecretStore
+  target:
+    name: postiz-temporal
+    template:
+      engineVersion: v2
+      data:
+        POSTGRES_SEEDS: {{ "{{ .hostname }}" | quote }}
+        DB_PORT: {{ "{{ .port }}" | quote }}
+        POSTGRES_USER: {{ "{{ .username }}" | quote }}
+        POSTGRES_PWD: {{ "{{ .password }}" | quote }}
+        DBNAME: {{ "{{ .database }}" | quote }}
+  dataFrom:
+    - extract:
+        key: dynamic/postgres-cnpg-app-postiz-temporal
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: postiz-oauth
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault
+    kind: ClusterSecretStore
+  target:
+    name: postiz-oauth
+  data:
+    {{- range $provider, $prefix := dict "facebook" "FACEBOOK_APP" "instagram" "INSTAGRAM_APP" "pinterest" "PINTEREST_CLIENT" "tiktok" "TIKTOK_CLIENT" "youtube" "YOUTUBE_CLIENT" }}
+    - secretKey: {{ $prefix }}_ID
+      remoteRef:
+        key: vendor/postiz-oauth
+        property: {{ $provider }}-client-id
+    - secretKey: {{ $prefix }}_SECRET
+      remoteRef:
+        key: vendor/postiz-oauth
+        property: {{ $provider }}-client-secret
+    {{- end }}

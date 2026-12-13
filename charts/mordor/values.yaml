@@ -1,6 +1,7 @@
 project: lol
 
 storage:
+  nobackup: thorin-nobackup
   default: default
   backup: default
   ssd: default
@@ -129,3 +130,44 @@ crossplane:
           value: onprem/dynamic/postgres-cnpg-app-sure
         - key: extensions
           value: '["pgcrypto"]'
+
+    postiz-credentials:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: postiz
+      vars:
+        - key: input
+          value: onprem/dynamic/postiz-credentials
+        - key: properties
+          value: postiz,temporal,jwt
+
+    postgres-cnpg-postiz:
+      enabled: true
+      type: postgres
+      provider: db
+      name: postiz
+      vars:
+        - *cnpgAdminInput
+        - &postizCredentials
+          key: credentialpath
+          value: onprem/dynamic/postiz-credentials
+        - key: passwordkey
+          value: postiz
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-postiz
+
+    postgres-cnpg-postiz-temporal:
+      enabled: true
+      type: postgres
+      provider: db
+      name: postiz_temporal
+      vars:
+        - *cnpgAdminInput
+        - *postizCredentials
+        - key: passwordkey
+          value: temporal
+        - key: additional_databases
+          value: '["postiz_temporal_visibility"]'
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-postiz-temporal
