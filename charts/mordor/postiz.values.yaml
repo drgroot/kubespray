@@ -32,7 +32,7 @@ env:
 # Wait for schema setup and namespace creation before starting Postiz.
 initContainers:
   - name: temporal
-    image: docker.io/temporalio/auto-setup:1.28.1
+    image: docker.io/temporalio/auto-setup:1.29.7
     restartPolicy: Always
     envFrom:
       - secretRef:
