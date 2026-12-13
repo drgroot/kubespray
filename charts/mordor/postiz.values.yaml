@@ -1,0 +1,92 @@
+fullnameOverride: postiz
+
+image:
+  name: ghcr.io/gitroomhq/postiz-app
+  tag: v2.26.4
+
+strategy:
+  type: Recreate
+
+deploymentAnnotations:
+  secret.reloader.stakater.com/reload: postiz,postiz-temporal,postiz-oauth
+
+envFrom:
+  - secretRef:
+      name: postiz
+  - secretRef:
+      name: postiz-oauth
+env:
+  - name: BACKEND_INTERNAL_URL
+    value: http://localhost:3000
+  - name: TEMPORAL_ADDRESS
+    value: 127.0.0.1:7233
+  - name: IS_GENERAL
+    value: "true"
+  - name: STORAGE_PROVIDER
+    value: local
+  - name: UPLOAD_DIRECTORY
+    value: /uploads
+  - name: NEXT_PUBLIC_UPLOAD_DIRECTORY
+    value: /uploads
+
+# Wait for schema setup and namespace creation before starting Postiz.
+initContainers:
+  - name: temporal
+    image: docker.io/temporalio/auto-setup:1.28.1
+    restartPolicy: Always
+    envFrom:
+      - secretRef:
+          name: postiz-temporal
+    env:
+      - name: BIND_ON_IP
+        value: 127.0.0.1
+      - name: DB
+        value: postgres12
+      - name: SKIP_DB_CREATE
+        value: "true"
+      - name: VISIBILITY_DBNAME
+        value: postiz_temporal_visibility
+    startupProbe:
+      exec:
+        command: [temporal, operator, namespace, describe, --namespace, default]
+      periodSeconds: 5
+      timeoutSeconds: 4
+      failureThreshold: 60
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        memory: 2Gi
+
+ports:
+  - name: http
+    containerPort: 5000
+    protocol: TCP
+
+probes:
+  readinessProbe:
+    httpGet:
+      path: /
+      port: http
+    timeoutSeconds: 5
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 1Gi
+  limits:
+    memory: 3Gi
+
+volumeMounts:
+  - name: uploads
+    mountPath: /uploads
+pvc:
+  enabled: true
+  name: uploads
+  storage: 20Gi
+
+route:
+  enabled: true
+  auth: true
+  bodyLimit: 512Mi

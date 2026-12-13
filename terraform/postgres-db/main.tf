@@ -16,6 +16,12 @@ variable "database_name" {
   default     = null
 }
 
+variable "additional_databases" {
+  description = "Additional databases owned by the application role."
+  type        = set(string)
+  default     = []
+}
+
 variable "enable_pgvector" {
   description = "Install pgvector in the application database. The server must provide the extension."
   type        = bool
@@ -48,6 +54,12 @@ resource "postgresql_database" "application" {
   name                   = local.database_name
   owner                  = postgresql_role.application.name
   alter_object_ownership = true
+}
+
+resource "postgresql_database" "additional" {
+  for_each = var.additional_databases
+  name     = each.value
+  owner    = postgresql_role.application.name
 }
 
 resource "postgresql_schema" "public" {
