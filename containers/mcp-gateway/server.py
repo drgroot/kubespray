@@ -9,7 +9,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from mcp import ClientSession, StdioServerParameters, types
@@ -29,7 +29,7 @@ from kubernetes_tools import call_kubernetes_tool, kubernetes_tools
 logger = logging.getLogger(__name__)
 secrets = Path(os.environ.get("MCP_SECRET_DIR", "/var/run/mcp-secrets"))
 timeout = timedelta(seconds=50)
-image_timeout = 120
+image_timeout = 300
 max_image_bytes = 10 * 1024 * 1024
 duration_pattern = re.compile(
     r"\s*(\d+(?:\.\d+)?)\s*"
@@ -110,6 +110,13 @@ class ImageGeneration(BaseModel, extra="forbid"):
         description="Describe the image to generate."
     )
     title: str = Field(default="", description="Optional image title. Ignored during generation.")
+    model: Literal["gpt", "flux-int4", "flux-fp8"] = Field(
+        default="gpt",
+        description=(
+            "Use GPT by default. For local FLUX.2 Klein 9B, use flux-int4 for 4-bit "
+            "or flux-fp8 for 8-bit."
+        ),
+    )
 
 
 read_only_annotations = types.ToolAnnotations(
@@ -161,11 +168,13 @@ def tool_error(message: str) -> types.CallToolResult:
 async def generate_image(arguments: dict | None) -> types.CallToolResult:
     try:
         args = ImageGeneration.model_validate(arguments or {})
-    except ValidationError:
+    except ValidationError as error:
+        if any(issue["loc"] == ("model",) for issue in error.errors()):
+            return tool_error("Choose gpt, flux-int4, or flux-fp8 as the image model.")
         return tool_error("Provide a nonempty prompt describing the image to generate.")
 
     base_url = os.environ.get("LITELLM_IMAGE_URL", "").strip().rstrip("/")
-    model = os.environ.get("LITELLM_IMAGE_MODEL", "").strip()
+    model = os.environ.get("LITELLM_IMAGE_MODEL", "").strip() if args.model == "gpt" else args.model
     if not base_url or not model:
         return tool_error("Image generation is not configured.")
     try:

@@ -16,6 +16,10 @@ librechat:
     image: redis:8.12
     size: 1Gi
     memoryMi: 256
+  imageModels:
+    - gpt-image-2.6-flare
+    - flux-int4
+    - flux-fp8
   chatModels:
     - gpt-6-luna
   titleModel: codex-gpt-6-luna
@@ -173,7 +177,7 @@ crossplane:
         - key: input
           value: onprem/dynamic/litellm
         - key: model
-          value: '{{ concat .Values.librechat.chatModels (list .Values.librechat.titleModel .Values.librechat.embeddingModel) | uniq | join "," }}'
+          value: '{{ concat .Values.librechat.chatModels .Values.librechat.imageModels (list .Values.librechat.titleModel .Values.librechat.embeddingModel) | uniq | join "," }}'
         - key: enable_expire
           value: "48"
         - key: output
