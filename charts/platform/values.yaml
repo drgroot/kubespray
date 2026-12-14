@@ -238,7 +238,7 @@ crossplane:
   ansible:
     enabled: true
     repository: https://github.com/drgroot/kubespray.git
-    revision: "a2fe5f3f49a78cca3924faad08b1984f362e71cd"
+    revision: "fe4b94a9ac0c13b27ebddeda028ea89217e8d8bd"
     inventory: inventory/sample/inventory.ini
     secretName: ssh-password
     secretNamespace: argocd
