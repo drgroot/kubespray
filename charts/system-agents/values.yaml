@@ -305,3 +305,9 @@ litellm:
         maxInputTokens: 40960
         allowedOpenAIParams:
           - dimensions
+      - name: flux-fp8
+        upstream: flux2-klein-9b-8bit
+        mode: image_generation
+      - name: flux-int4
+        upstream: flux2-klein-9b-4bit
+        mode: image_generation
