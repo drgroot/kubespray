@@ -195,11 +195,7 @@ spec:
                 timeout: 150000
                 requiresOAuth: false
                 headers:
-                  Authorization: 'Bearer {{ `{{HOMESERVER_TOKEN}}` }}'
-                customUserVars:
-                  HOMESERVER_TOKEN:
-                    title: Homeserver token
-                    description: Enter image for image generation or your registered homeserver token for all tools.
+                  X-LibreChat-User-Email: '{{ `{{LIBRECHAT_USER_EMAIL}}` }}'
               servc:
                 title: ServC
                 type: streamable-http

@@ -1,6 +1,5 @@
 import asyncio
 import base64
-import hmac
 import json
 import logging
 import math
@@ -391,36 +390,20 @@ manager = make_session_manager(server)
 image_manager = make_session_manager(image_server)
 
 
-class AuthenticatedMcp:
+class LibreChatMcp:
     async def __call__(self, scope, receive, send):
-        request = Request(scope)
-        authorization = request.headers.getlist("authorization")
-        candidates = []
-        # An explicit Authorization header takes precedence over the legacy query token.
-        if len(authorization) == 1:
-            scheme, _, token = authorization[0].partition(" ")
-            if scheme.lower() == "bearer":
-                candidates = [token.lstrip(" ")]
-        elif not authorization:
-            candidates = request.query_params.getlist("token")
-        if len(candidates) != 1:
-            await PlainTextResponse("Unauthorized", status_code=401)(scope, receive, send)
-            return
-
-        token = candidates[0]
-        if token == "image":
-            await image_manager.handle_request({**scope, "query_string": b""}, receive, send)
-            return
-
-        try:
-            expected = read_secret("onprem-mcp-token")
-        except (OSError, ValueError):
-            await PlainTextResponse("Service unavailable", status_code=503)(scope, receive, send)
-            return
-        if not hmac.compare_digest(expected.encode(), token.encode()):
-            await PlainTextResponse("Unauthorized", status_code=401)(scope, receive, send)
-            return
-        await manager.handle_request({**scope, "query_string": b""}, receive, send)
+        # This header is trusted. Only trusted callers should have access to this endpoint.
+        emails = Request(scope).headers.getlist("x-librechat-user-email")
+        selected = image_manager
+        if len(emails) == 1 and emails[0].strip():
+            try:
+                yusuf_email = read_secret("yusuf-email")
+            except (OSError, ValueError):
+                logger.warning("Yusuf account unavailable, limiting access to image generation")
+            else:
+                if emails[0].strip().lower() == yusuf_email.lower():
+                    selected = manager
+        await selected.handle_request({**scope, "query_string": b""}, receive, send)
 
 
 async def health(request):
@@ -429,7 +412,7 @@ async def health(request):
 
 async def ready(request):
     try:
-        for name in ("onprem-mcp-token", "gitea-token"):
+        for name in ("yusuf-email", "gitea-token"):
             read_secret(name)
     except (OSError, ValueError):
         return PlainTextResponse("Credentials unavailable", status_code=503)
@@ -446,8 +429,8 @@ app = Starlette(
     routes=[
         Route("/healthz", health),
         Route("/readyz", ready),
-        Route("/", AuthenticatedMcp()),
-        Route("/mcp", AuthenticatedMcp()),
+        Route("/", LibreChatMcp()),
+        Route("/mcp", LibreChatMcp()),
     ],
     lifespan=lifespan,
 )

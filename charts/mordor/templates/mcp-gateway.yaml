@@ -15,10 +15,10 @@ spec:
       remoteRef:
         key: dynamic/gitea-chintan
         property: token
-    - secretKey: onprem-mcp-token
+    - secretKey: yusuf-email
       remoteRef:
-        key: vendor/selfhosted-app-tokens
-        property: onprem-mcp-token
+        key: vendor/cognee
+        property: email
 ---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
