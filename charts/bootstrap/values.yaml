@@ -105,7 +105,7 @@ openbao:
     serviceAccountName: openbao-admin
     audience: openbao-admin
   ansible:
-    revision: "a45afb19c1e20acd4a52230b9adfd47dcfb6fdac"
+    revision: "fe4b94a9ac0c13b27ebddeda028ea89217e8d8bd"
 
 crossplane:
   enabled: true
