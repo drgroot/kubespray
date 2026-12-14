@@ -125,7 +125,7 @@ crossplane:
         - key: dataset_id
           value: c27b7d15-51bc-5871-ac58-1dd09466265b
         - key: permission
-          value: '["read","write"]'
+          value: '["read","write","delete"]'
 
     cognee-tenant-mmm:
       enabled: true

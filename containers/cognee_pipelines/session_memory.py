@@ -64,8 +64,18 @@ def classify_dataset(decisions, cognee, messages, conversation, user_label):
     if not state:
         return None, None
 
+    datasets = {}
+    for dataset in cognee.json("GET", "datasets"):
+        datasets.setdefault(dataset["name"], []).append(dataset["id"])
+    topics = {
+        name: description for name, description in DATASET_TOPICS.items()
+        if name == "other" or len(datasets.get(name, [])) == 1
+    }
+    if len(topics) == 1:
+        return None, None
+
     choice = choose_topic(decisions, state, "dataset",
-                          "Choose the primary topic of the conversation. Use other if none fits.", DATASET_TOPICS)
+                          "Choose the primary topic of the conversation. Use other if none fits.", topics)
     if choice == "other":
         return None, None
     label = None
@@ -77,10 +87,7 @@ def classify_dataset(decisions, cognee, messages, conversation, user_label):
         })
         if scope == "personal":
             label = user_label
-    matches = [dataset["id"] for dataset in cognee.json("GET", "datasets") if dataset["name"] == choice]
-    if len(matches) != 1:
-        raise ValueError(f"The selected Cognee dataset {choice!r} is missing or ambiguous")
-    return matches[0], label
+    return datasets[choice][0], label
 
 
 def cached_entries(cache, owner_id, session_id):
