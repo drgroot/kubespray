@@ -43,6 +43,7 @@ postgres:
         - /usr/share/postgresql/18/
 
   configuration:
+    max_connections: 200
     shared_buffers: 1024MB
     effective_cache_size: 3GB
     maintenance_work_mem: 128MB
