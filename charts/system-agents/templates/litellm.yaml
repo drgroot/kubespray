@@ -13,6 +13,10 @@ spec:
   target:
     name: litellm-cnpg-secrets
   data:
+    - secretKey: MLX_SERVE_API_KEY
+      remoteRef:
+        key: vendor/llm
+        property: mlx-serve-api-key
     - secretKey: OMLX_API_KEY
       remoteRef:
         key: vendor/llm
@@ -96,12 +100,13 @@ metadata:
 data:
   config.yaml: |
     model_list:
-      {{- range .Values.litellm.omlx.models }}
+      {{- range .Values.litellm.selfHosted.models }}
+      {{- $backend := index $.Values.litellm.selfHosted.backends (.backend | default "mlxServe") }}
       - model_name: {{ .name | quote }}
         litellm_params:
           model: {{ printf "%s/%s" (.provider | default "openai") .upstream | quote }}
-          api_base: {{ $.Values.litellm.omlx.apiBase | quote }}
-          api_key: os.environ/OMLX_API_KEY
+          api_base: {{ $backend.apiBase | quote }}
+          api_key: os.environ/{{ $backend.apiKeyEnv }}
           order: 1
           {{- with .allowedOpenAIParams }}
           allowed_openai_params: {{ . | toJson }}
