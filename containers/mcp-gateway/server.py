@@ -221,9 +221,21 @@ async def generate_image(arguments: dict | None) -> types.CallToolResult:
     else:
         return tool_error("LiteLLM returned an unsupported image format.")
 
-    return types.CallToolResult(
-        content=[types.ImageContent(type="image", data=data, mimeType=mime_type)]
+    # LibreChat stringifies MCP ImageContent for custom providers. A ui:// HTML
+    # resource keeps the bytes in the display attachment and out of model context.
+    html = (
+        '<!doctype html><style>body{margin:0}img{display:block;max-width:100%;height:auto}</style>'
+        f'<img alt="Generated image" src="data:{mime_type};base64,{data}">'
     )
+    return types.CallToolResult(content=[
+        types.TextContent(type="text", text="Image generated. Display it using the UI resource marker."),
+        types.EmbeddedResource(
+            type="resource",
+            resource=types.TextResourceContents(
+                uri="ui://mcp-gateway/generated-image", mimeType="text/html", text=html
+            ),
+        ),
+    ])
 
 
 async def query_prometheus(arguments: dict | None) -> types.CallToolResult:
