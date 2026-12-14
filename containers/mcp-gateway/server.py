@@ -109,6 +109,7 @@ class ImageGeneration(BaseModel, extra="forbid"):
     prompt: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
         description="Describe the image to generate."
     )
+    title: str = Field(default="", description="Optional image title. Ignored during generation.")
 
 
 read_only_annotations = types.ToolAnnotations(
