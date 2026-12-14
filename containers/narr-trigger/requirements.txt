@@ -1,0 +1,2 @@
+-i https://pypi.org/simple
+pyarr==5.2.0

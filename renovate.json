@@ -1,0 +1,511 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits"
+  ],
+  "enabledManagers": [
+    "custom.regex",
+    "terraform"
+  ],
+  "dependencyDashboard": true,
+  "automerge": false,
+  "prConcurrentLimit": 10,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Platform GitHub Action versions",
+      "managerFilePatterns": [
+        "/^charts/platform/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  # renovate: datasource=github-tags depName=(?<depName>[^\\s]+)\\r?\\n  [A-Za-z]+: [\"\\x27]?(?<currentValue>v[0-9]+(?:\\.[0-9]+){0,2})[\"\\x27]?"
+      ],
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "github-actions"
+    },
+    {
+      "customType": "regex",
+      "description": "Platform Argo CD release",
+      "managerFilePatterns": [
+        "/^charts/platform/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  argocd: [\"\\x27]?(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "argoproj/argo-cd",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Platform authelia chart",
+      "managerFilePatterns": [
+        "/^charts/platform/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  authelia: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "authelia",
+      "registryUrlTemplate": "https://charts.authelia.com",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Platform gitea chart",
+      "managerFilePatterns": [
+        "/^charts/platform/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  gitea: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "gitea",
+      "registryUrlTemplate": "https://dl.gitea.com/charts/",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Platform Coder chart",
+      "managerFilePatterns": [
+        "/^charts/platform/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  coder: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "coder",
+      "registryUrlTemplate": "https://helm.coder.com/v2",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Platform Gitea Actions chart",
+      "managerFilePatterns": [
+        "/^charts/platform/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  giteaActions: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "actions",
+      "registryUrlTemplate": "https://dl.gitea.com/charts/",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Platform redis image",
+      "managerFilePatterns": [
+        "/^charts/platform/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  redis: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "docker.io/library/redis",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Platform registry image",
+      "managerFilePatterns": [
+        "/^charts/platform/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  registry: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "docker.io/library/registry",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Platform Pigsty Silo release and pinned image digest",
+      "managerFilePatterns": [
+        "/^charts/platform/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  minio: [\"\\x27]?(?<currentValue>RELEASE\\.[^\\s\"\\x27]+)[\"\\x27]?[\\s\\S]*?\\nminio:\\n  image:\\n    registry: [^\\n]+\\n    repository: pgsty/silo\\n    digest: (?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "docker.io/pgsty/silo",
+      "versioningTemplate": "regex:^RELEASE\\.(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})T(?<build>\\d{2})-(?<revision>\\d{2})-\\d{2}Z$"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap nvidia",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  nvidia: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "gpu-operator",
+      "registryUrlTemplate": "https://helm.ngc.nvidia.com/nvidia",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap envoy",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  envoy: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "docker.io/envoyproxy/gateway-helm",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap kube-vip image",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  kubeVip: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "ghcr.io/kube-vip/kube-vip",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap crossplane",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  crossplane: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "crossplane",
+      "registryUrlTemplate": "https://charts.crossplane.io/stable",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap crossplaneOpenTofu",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  crossplaneOpenTofu: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "xpkg.upbound.io/upbound/provider-opentofu",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap crossplaneAnsible",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  crossplaneAnsible: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "xpkg.crossplane.io/crossplane-contrib/provider-ansible",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap CloudNativePG operator chart",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  cnpg: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "cloudnative-pg",
+      "registryUrlTemplate": "https://cloudnative-pg.github.io/charts",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap argoupdater",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  argoupdater: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "argoproj-labs/argocd-image-updater"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap externalsecrets",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  externalsecrets: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "external-secrets",
+      "registryUrlTemplate": "https://charts.external-secrets.io",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap nfsprovisioner",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  nfsprovisioner: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "nfs-subdir-external-provisioner",
+      "registryUrlTemplate": "https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap keda",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  keda: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "keda",
+      "registryUrlTemplate": "https://kedacore.github.io/charts",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap certmanager",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  certmanager: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "cert-manager",
+      "registryUrlTemplate": "https://charts.jetstack.io",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap externaldns",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  externaldns: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "external-dns",
+      "registryUrlTemplate": "https://kubernetes-sigs.github.io/external-dns",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap prometheus",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  prometheus: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "kube-prometheus-stack",
+      "registryUrlTemplate": "https://prometheus-community.github.io/helm-charts",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap reloader",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  reloader: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "reloader",
+      "registryUrlTemplate": "https://stakater.github.io/stakater-charts",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap openbaoOperator",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  openbaoOperator: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "ghcr.io/kubebao/charts/openbao-operator",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Bootstrap openbao",
+      "managerFilePatterns": [
+        "/^charts/bootstrap/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)  openbao: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "docker.io/openbao/openbao",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "LibreChat OCI Helm chart",
+      "managerFilePatterns": [
+        "/^charts/system-agents/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)librechat:\\r?\\n  chartVersion: [\"\\x27]?(?<currentValue>[^\\s\"\\x27]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "ghcr.io/librechat-ai/librechat-chart/librechat",
+      "versioningTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Mordor image.name/tag pairs",
+      "managerFilePatterns": [
+        "/^charts/mordor/.*\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "\\bimage:\\s*\\n\\s+name: [\"\\x27]?(?<depName>[^\\s\"\\x27]+)[\"\\x27]?\\s*\\n\\s+tag: [\"\\x27]?(?<currentValue>(?:v?[0-9]|pg[0-9])[^\\s\"\\x27@]*)(?:@(?<currentDigest>sha256:[a-f0-9]+))?"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Mordor and system-agents inline image references",
+      "managerFilePatterns": [
+        "/^charts/mordor/.*\\.ya?ml$/",
+        "/^charts/system-agents/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "\\bimage: [\"\\x27]?(?<depName>[^\\s:\"\\x27]+):(?<currentValue>(?:v?[0-9]|pg[0-9])[^\\s\"\\x27@]*)(?:@(?<currentDigest>sha256:[a-f0-9]+))?"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Digest updates for latest tags: Mordor image.name/tag pairs",
+      "managerFilePatterns": [
+        "/^charts/mordor/.*\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "\\bimage:\\s*\\n\\s+name: [\"\\x27]?(?<depName>[^\\s\"\\x27]+)[\"\\x27]?\\s*\\n\\s+tag: [\"\\x27]?(?<currentValue>latest)(?:@(?<currentDigest>sha256:[a-f0-9]+))?"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker",
+      "autoReplaceStringTemplate": "{{{replace \"latest(?:@sha256:[a-f0-9]+)?$\" \"\" replaceString}}}latest@{{{newDigest}}}"
+    },
+    {
+      "customType": "regex",
+      "description": "Digest updates for latest tags: Mordor inline images in templates, init containers, and sidecars",
+      "managerFilePatterns": [
+        "/^charts/mordor/.*\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "\\bimage: [\"\\x27]?(?<depName>[^\\s:\"\\x27]+):(?<currentValue>latest)(?:@(?<currentDigest>sha256:[a-f0-9]+))?"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker",
+      "autoReplaceStringTemplate": "{{{replace \"latest(?:@sha256:[a-f0-9]+)?$\" \"\" replaceString}}}latest@{{{newDigest}}}"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Check Terraform provider releases against the OpenTofu registry",
+      "matchDatasources": [
+        "terraform-provider"
+      ],
+      "registryUrls": [
+        "https://registry.opentofu.org"
+      ]
+    },
+    {
+      "description": "Look up mirror images on Docker Hub while retaining mirror references",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "/^dockerhub\\.yusufali\\.ca\\//"
+      ],
+      "overridePackageName": "{{{replace '^dockerhub\\.yusufali\\.ca/' 'docker.io/' depName}}}"
+    },
+    {
+      "description": "Argo Image Updater consumes release-X.Y Git refs, not vX.Y.Z tags",
+      "matchDepNames": [
+        "argoproj-labs/argocd-image-updater"
+      ],
+      "extractVersion": "^v?(?<version>\\d+\\.\\d+)\\.\\d+$",
+      "versioning": "loose"
+    },
+    {
+      "description": "Update every Sure container together and retain its hotfix release numbering",
+      "matchDepNames": [
+        "ghcr.io/we-promise/sure"
+      ],
+      "versioning": "semver",
+      "ignoreUnstable": false
+    },
+    {
+      "description": "Group stable Cognee API and UI image updates",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "docker.io/cognee/cognee",
+        "docker.io/cognee/cognee-ui"
+      ],
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/",
+      "groupName": "Cognee API and UI"
+    },
+    {
+      "description": "Track stable versioned LiteLLM images",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/berriai/litellm"
+      ],
+      "allowedVersions": "/^v\\d+\\.\\d+\\.\\d+$/"
+    },
+    {
+      "description": "Track pgvector releases within the existing PostgreSQL major tag family",
+      "matchDepNames": [
+        "pgvector/pgvector"
+      ],
+      "versioning": "regex:^pg(?<major>\\d+)$"
+    },
+    {
+      "description": "Track new builds for mutable latest tags using digest PRs",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchCurrentValue": "latest",
+      "pinDigests": true
+    },
+    {
+      "description": "Keep Silo release updates pinned to the matching image digest",
+      "matchDepNames": [
+        "docker.io/pgsty/silo"
+      ],
+      "pinDigests": true
+    }
+  ]
+}

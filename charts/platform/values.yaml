@@ -1,0 +1,2156 @@
+project: boasdasdotstrap
+
+storage:
+  default: asdasd
+  nobackup: asdasd
+  fast: asdasd
+
+versions:
+  argocd: v3.6.6
+  authelia: 0.11.23
+  gitea: 12.7.0
+  coder: 2.40.1
+  giteaActions: 0.1.4
+  redis: 8
+  registry: 3.1
+  # Maintained MinIO fork; release notes:
+  # https://github.com/pgsty/silo/releases/tag/RELEASE.2026-09-16T00-00-00Z
+  minio: RELEASE.2026-12-07T07-00-00Z
+
+postgres:
+  enabled: true
+  # Stage the CNPG cluster alongside the legacy db application before cutover.
+  name: db-cnpg
+  storageClass: thorin-fast
+  storageSize: 20Gi
+  replicas: 1
+
+  image:
+    registry: ghcr.io
+    repository: cloudnative-pg/postgresql
+    tag: 18.7-standard-trixie
+
+  sharedPreloadLibraries:
+    - vchord.so
+
+  extensions:
+    - name: vchord
+      image:
+        reference: ghcr.io/tensorchord/vchord-scratch:pg18-v1.1.1
+      dynamic_library_path:
+        - /usr/lib/postgresql/18/lib
+      extension_control_path:
+        - /usr/share/postgresql/18/
+
+  configuration:
+    max_connections: 200
+    shared_buffers: 1024MB
+    effective_cache_size: 3GB
+    maintenance_work_mem: 128MB
+    work_mem: 4MB
+    effective_io_concurrency: 32
+    random_page_cost: 1.5
+    max_wal_size: 2GB
+    checkpoint_completion_target: 0.9
+
+  backup:
+    image: dockerhub.yusufali.ca/rclone/rclone:latest
+    imagePullSecrets:
+      - name: cluster-docker-secrets
+    schedule: "0 0 * * *"
+    secretStore:
+      name: vault
+      type: ClusterSecretStore
+    rclone:
+      remoteRef:
+        key: dynamic/s3-db-backups
+        property: rclone
+
+  resources:
+    requests:
+      cpu: "2"
+      memory: 4Gi
+    limits:
+      memory: 4Gi
+
+  credentials:
+    # Regenerate and push the password every N hours; 0 keeps the generated password.
+    passwordRefreshHours: 50
+    password:
+      length: 32
+      digits: 8
+      symbols: 0
+      allowRepeat: true
+
+  pushSecret:
+    secretStore:
+      name: vault
+      kind: ClusterSecretStore
+    pushKey: dynamic/postgres-cnpg
+
+actionsVerions:
+  python: 3.13
+  vault: v2
+  jq: "1.6"
+  oras: "1.2.2"
+
+  # setup stuff
+  # renovate: datasource=github-tags depName=actions/checkout
+  checkout: "v7"
+  # renovate: datasource=github-tags depName=actions/setup-node
+  setupNode: "v7"
+  # renovate: datasource=github-tags depName=actions/setup-python
+  setupPython: "v7"
+  # renovate: datasource=github-tags depName=dcarbone/install-jq-action
+  setupJq: "v4.0.1"
+  # renovate: datasource=github-tags depName=docker/setup-buildx-action
+  setupBuildx: "v4"
+  # renovate: datasource=github-tags depName=docker/setup-qemu-action
+  setupQemu: "v4"
+  # renovate: datasource=github-tags depName=docker/login-action
+  dockerLogin: "v4"
+  # renovate: datasource=github-tags depName=docker/build-push-action
+  dockerBuildAndPush: "v7"
+  # renovate: datasource=github-tags depName=TriPSs/conventional-changelog-action
+  changelog: "v6"
+
+gateway:
+  # Dedicated LAN address, outside DHCP; shared by all gateway listeners.
+  virtualIP: &gatewayVIP 192.168.1.4
+
+# The list owns the complete router forwarding table, including removals.
+router:
+  enabled: true
+  port: 80
+  useSSL: false
+  forwardingEnabled: true
+  # Synced from ClusterSecretStore vault, vendor/router (ip, username, password).
+  secretName: router-credentials
+  secretNamespace: argocd
+  ssh:
+    port: 1024
+
+  dnsmasq:
+    - yusufali.ca
+    - "*.yusufali.ca"
+
+  dchp:
+    reservations:
+      - name: thorin
+        ip: 192.168.1.3
+        mac: 24:5E:BE:81:85:01
+      - name: pikvm
+        ip: 192.168.1.6
+        mac: 88:A2:9E:32:36:00
+      - name: kube0
+        ip: 192.168.1.10
+        mac: 74:56:3C:B8:E6:A6
+      - name: kube2
+        ip: 192.168.1.12
+        mac: E8:FF:1E:DF:5D:6D
+      - name: kube3
+        ip: 192.168.1.13
+        mac: B0:41:6F:17:4E:54
+      - name: kube4
+        ip: 192.168.1.14
+        mac: 78:55:36:00:4F:68
+      - name: kube5
+        ip: 192.168.1.15
+        mac: 30:9C:23:A0:16:A4
+      - name: camera1
+        ip: 192.168.1.20
+        mac: 80:BE:AF:5D:88:7C
+      - name: camera2
+        ip: 192.168.1.21
+        mac: 80:BE:AF:5D:88:B7
+      - name: camera3
+        ip: 192.168.1.22
+        mac: E8:A0:ED:F9:BA:7E
+      - name: macstudio
+        ip: 192.168.1.50
+        mac: 9C:76:0E:2E:46:FD
+
+  portForwards:
+    - name: HTTPS
+      protocol: tcp
+      externalPort: 443
+      internalIP: *gatewayVIP
+      internalPort: 443
+    - name: HTTP
+      protocol: tcp
+      externalPort: 80
+      internalIP: *gatewayVIP
+      internalPort: 80
+    - name: SunshineTCP47984
+      protocol: tcp
+      externalPort: 47984
+      internalIP: *gatewayVIP
+      internalPort: 47984
+    - name: SunshineTCP47989
+      protocol: tcp
+      externalPort: 47989
+      internalIP: *gatewayVIP
+      internalPort: 47989
+    - name: SunshineTCP48010
+      protocol: tcp
+      externalPort: 48010
+      internalIP: *gatewayVIP
+      internalPort: 48010
+    - name: SunshineUDP47998
+      protocol: udp
+      externalPort: 47998
+      internalIP: *gatewayVIP
+      internalPort: 47998
+    - name: SunshineUDP47999
+      protocol: udp
+      externalPort: 47999
+      internalIP: *gatewayVIP
+      internalPort: 47999
+    - name: SunshineUDP48000
+      protocol: udp
+      externalPort: 48000
+      internalIP: *gatewayVIP
+      internalPort: 48000
+    - name: SteamRemotePlayTCP27036
+      protocol: tcp
+      externalPort: 27036
+      internalIP: *gatewayVIP
+      internalPort: 27036
+    - name: SteamRemotePlayTCP27037
+      protocol: tcp
+      externalPort: 27037
+      internalIP: *gatewayVIP
+      internalPort: 27037
+    - name: SteamRemotePlayUDP27031
+      protocol: udp
+      externalPort: 27031
+      internalIP: *gatewayVIP
+      internalPort: 27031
+    - name: SteamRemotePlayUDP27036
+      protocol: udp
+      externalPort: 27036
+      internalIP: *gatewayVIP
+      internalPort: 27036
+
+crossplane:
+  enabled: true
+
+  ansible:
+    enabled: true
+    repository: https://github.com/drgroot/kubespray.git
+    revision: "a2fe5f3f49a78cca3924faad08b1984f362e71cd"
+    inventory: inventory/sample/inventory.ini
+    secretName: ssh-password
+    secretNamespace: argocd
+
+  iac:
+    postgres-root-creds:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: postgres
+      vars:
+        - key: input
+          value: onprem/vendor/postgres
+        - key: properties
+          value: root-username,root-password
+        - key: value-types
+          value: username,password
+        - key: specialchars
+          value: no,no
+        - key: output
+          value: none
+    
+    authelia-client-creds:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: autheliaclients
+      vars:
+        - key: input
+          value: onprem/dynamic/authelia-client-creds
+        - key: properties
+          value: client-secret-affine,client-secret-argocd,client-secret-bitwarden,client-secret-filebrowse,client-secret-gitea,client-secret-grafana,client-secret-immich,client-secret-servc,client-secret-sure,client-secret-openbao,client-secret-silo,client-secret-coder,client-secret-litellm,client-secret-librechat,client-secret-cognee
+        - key: value-types
+          value: password,password,password,password,password,password,password,password,password,password,password,password,password,password,password
+        - key: specialchars
+          value: no,no,no,no,no,no,no,no,no,no,no,no,no,no,no
+        - key: output
+          value: none
+
+    pypi-user-creds:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: pypi
+      vars:
+        - key: input
+          value: onprem/dynamic/pypi-user-creds
+        - key: properties
+          value: username,password
+        - key: value-types
+          value: username,password
+        - key: specialchars
+          value: no,no
+        - key: output
+          value: none
+
+    npm-user-creds:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: npm
+      vars:
+        - key: input
+          value: onprem/dynamic/npm-user-creds
+        - key: properties
+          value: username,password,read-username,read-password
+        - key: value-types
+          value: username,password,username,password
+        - key: specialchars
+          value: no,no,no,no
+        - key: output
+          value: none
+
+    gitea-user-creds:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: gitea
+      vars:
+        - key: input
+          value: onprem/dynamic/gitea-user-creds
+        - key: properties
+          value: argocd,rennovate,chintan
+        - key: value-types
+          value: password,password,password
+        - key: specialchars
+          value: no,no,no
+        - key: output
+          value: none
+    
+    postgres-app-creds:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: postgresapp
+      vars:
+        - key: input
+          value: onprem/dynamic/postgres-app-creds
+        - key: properties
+          value: affine,authelia,bitwarden,coder,gitea,grafana,immich,litellm,sure,librechat,cognee
+        - key: value-types
+          value: password,password,password,password,password,password,password,password,password,password,password
+        - key: specialchars
+          value: no,no,no,no,no,no,no,no,no,no,no
+        - key: output
+          value: none
+
+    vault-servc-engine:
+      enabled: true
+      type: secretengine
+      provider: openbao
+      name: servc
+      vars:
+        - key: input
+          value: onprem/dynamic/vault-root
+        - key: output
+          value: none
+
+    github-vault-url:
+      enabled: true
+      type: reposecret
+      provider: github
+      name: VAULT_URL
+      vars:
+        - key: credentialpath
+          value: onprem/vendor/github
+        - key: usernamekey
+          value: username
+        - key: tokenkey
+          value: token
+        - key: path
+          value: onprem/dynamic/vault-user-ci
+        - key: property
+          value: vault-addr
+        - key: repository
+          value: kubespray
+        - key: org
+          value: drgroot
+
+    github-vault-token:
+      enabled: true
+      type: reposecret
+      provider: github
+      name: VAULT_TOKEN
+      vars:
+        - key: credentialpath
+          value: onprem/vendor/github
+        - key: usernamekey
+          value: username
+        - key: tokenkey
+          value: token
+        - key: path
+          value: onprem/dynamic/vault-user-ci
+        - key: property
+          value: token
+        - key: repository
+          value: kubespray
+        - key: org
+          value: drgroot
+
+    github-comfyui-vid-dockerhub-username:
+      enabled: true
+      type: reposecret
+      provider: github
+      name: DOCKERHUB_USERNAME
+      vars:
+        - key: credentialpath
+          value: onprem/vendor/github
+        - key: usernamekey
+          value: username
+        - key: tokenkey
+          value: token
+        - key: path
+          value: onprem/vendor/docker
+        - key: property
+          value: public-username
+        - key: repository
+          value: comfyui-vid
+        - key: org
+          value: drgroot
+
+    github-comfyui-vid-dockerhub-token:
+      enabled: true
+      type: reposecret
+      provider: github
+      name: DOCKERHUB_TOKEN
+      vars:
+        - key: credentialpath
+          value: onprem/vendor/github
+        - key: usernamekey
+          value: username
+        - key: tokenkey
+          value: token
+        - key: path
+          value: onprem/vendor/docker
+        - key: property
+          value: public-password
+        - key: repository
+          value: comfyui-vid
+        - key: org
+          value: drgroot
+
+    openbao-ci-creds:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: openbao_ci
+      vars:
+        - key: input
+          value: onprem/dynamic/vault-ci-creds
+        - key: properties
+          value: password
+        - key: value-types
+          value: password
+        - key: specialchars
+          value: "no"
+        - key: output
+          value: none
+
+    openbao-user-ci:
+      enabled: true
+      type: user
+      provider: openbao
+      name: openbao-ci
+      vars:
+        - key: input
+          value: onprem/dynamic/vault-ci-creds
+        - key: output
+          value: onprem/dynamic/vault-user-ci
+        - key: passwordkey
+          value: password
+        - key: openbao_addr
+          value: https://vault.{{ .Values.domains.external }}
+        - key: path
+          value: onprem/data/vendor/docker,onprem/data/dynamic/docker-mirror,onprem/data/vendor/selfhosted-app-tokens,servc/data/iac/coder-onpremise,onprem/data/vendor/cognee
+        - key: capabilities
+          value: read
+        - key: allow_token_creation
+          value: "false"
+        - key: no_default_policy
+          value: "true"
+
+    openbao-servc-creds:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: servc
+      vars:
+        - key: input
+          value: onprem/dynamic/vault-servc-creds
+        - key: properties
+          value: password
+        - key: value-types
+          value: password
+        - key: specialchars
+          value: "no"
+        - key: output
+          value: none
+
+    openbao-user-servc:
+      enabled: true
+      type: user
+      provider: openbao
+      name: servc
+      vars:
+        - key: input
+          value: onprem/dynamic/vault-servc-creds
+        - key: output
+          value: onprem/dynamic/vault-user-servc
+        - key: passwordkey
+          value: password
+        - key: openbao_addr
+          value: https://vault.{{ .Values.domains.external }}
+        - key: path
+          value: servc/*
+        - key: capabilities
+          value: read,list
+        - key: allow_token_creation
+          value: "true"
+        - key: no_default_policy
+          value: "true"
+
+    openbao-userpolicy-servc-write:
+      enabled: true
+      type: userpolicy
+      provider: openbao
+      name: platform-write
+      vars:
+        - key: username
+          value: servc
+        - key: path
+          value: servc/data/infra/*,servc/metadata/infra/*,servc/delete/infra/*,servc/undelete/infra/*,servc/destroy/infra/*,servc/data/nonprod/*,servc/metadata/nonprod/*,servc/delete/nonprod/*,servc/undelete/nonprod/*,servc/destroy/nonprod/*,servc/data/prod/*,servc/metadata/prod/*,servc/delete/prod/*,servc/undelete/prod/*,servc/destroy/prod/*,servc/data/iac/authelia,servc/metadata/iac/authelia,servc/delete/iac/authelia,servc/undelete/iac/authelia,servc/destroy/iac/authelia,servc/data/iac/gitea,servc/metadata/iac/gitea,servc/delete/iac/gitea,servc/undelete/iac/gitea,servc/destroy/iac/gitea,servc/data/iac/docker,servc/metadata/iac/docker,servc/delete/iac/docker,servc/undelete/iac/docker,servc/destroy/iac/docker,servc/data/iac/npm,servc/metadata/iac/npm,servc/delete/iac/npm,servc/undelete/iac/npm,servc/destroy/iac/npm,servc/data/iac/pip,servc/metadata/iac/pip,servc/delete/iac/pip,servc/undelete/iac/pip,servc/destroy/iac/pip,servc/data/nonprod/coder-postgres-secret,servc/metadata/nonprod/coder-postgres-secret,servc/delete/nonprod/coder-postgres-secret,servc/undelete/nonprod/coder-postgres-secret,servc/destroy/nonprod/coder-postgres-secret,servc/data/iac/vault,servc/metadata/iac/vault,servc/delete/iac/vault,servc/undelete/iac/vault,servc/destroy/iac/vault,servc/data/iac/litellm,servc/metadata/iac/litellm,servc/data/iac/cognee,servc/metadata/iac/cognee
+        - key: capabilities
+          value: create,read,update,delete,list,patch
+
+    openbao-oidc:
+      enabled: true
+      type: openbao
+      provider: oidc-config
+      name: openbao-oidc
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: oidc_discovery_url
+          value: https://auth.{{ .Values.domains.external }}
+        - key: oidc_client_id
+          value: openbao
+        - key: oidc_client_secret_path
+          value: onprem/dynamic/authelia-client-creds
+        - key: oidc_client_secret_key
+          value: client-secret-openbao
+        - key: openbao_url
+          value: https://vault.{{ .Values.domains.external }}
+
+    openbao-oidc-salihah:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: salihah
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: manage_identity
+          value: "false"
+        - key: path
+          value: onprem/data/authelia/salihah
+        - key: capabilities
+          value: read,update,patch
+
+    openbao-oidc-salihah-browse:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: salihah
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: path
+          value: onprem/metadata/authelia
+        - key: capabilities
+          value: list
+
+    openbao-oidc-yusuf-browse:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: yusuf
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: path
+          value: onprem/metadata/authelia,onprem/metadata,onprem/metadata/*,onprem/metadata/vendor/*,onprem/metadata/vendor
+        - key: capabilities
+          value: list
+
+    openbao-oidc-yusuf:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: yusuf
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: manage_identity
+          value: "false"
+        - key: path
+          value: onprem/data/authelia/*,onprem/metadata/authelia/*
+        - key: capabilities
+          value: create,read,update,delete,list,patch
+
+    openbao-oidc-yusuf-authelia-delete:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: yusuf
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: manage_identity
+          value: "false"
+        - key: path
+          value: onprem/delete/authelia/*,onprem/undelete/authelia/*,onprem/destroy/authelia/*
+        - key: capabilities
+          value: update
+
+    openbao-oidc-yusuf-postgres-cnpg:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: yusuf
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: manage_identity
+          value: "false"
+        - key: path
+          value: onprem/data/dynamic/postgres-cnpg
+        - key: capabilities
+          value: read
+
+    openbao-oidc-yusuf-vendor:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: yusuf
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: manage_identity
+          value: "false"
+        - key: path
+          value: onprem/data/vendor/*,onprem/metadata/vendor/*,onprem/delete/vendor/*,onprem/undelete/vendor/*,onprem/destroy/vendor/*,servc/data/client-secrets/*,servc/metadata/client-secrets/*,servc/delete/client-secrets/*,servc/undelete/client-secrets/*,servc/destroy/client-secrets/*,servc/data/iac/*,servc/metadata/iac/*,servc/delete/iac/*,servc/undelete/iac/*,servc/destroy/iac/*,servc/data/oauth/*,servc/metadata/oauth/*,servc/delete/oauth/*,servc/undelete/oauth/*,servc/destroy/oauth/*
+        - key: capabilities
+          value: create,read,update,delete,list,patch
+
+    openbao-oidc-murtz-servc:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: murtz
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: manage_identity
+          value: "false"
+        - key: path
+          value: servc/*
+        - key: capabilities
+          value: read,list
+
+    openbao-oidc-yusuf-servc:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: yusuf
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: manage_identity
+          value: "false"
+        - key: path
+          value: servc/*
+        - key: capabilities
+          value: read,list
+
+    openbao-oidc-murtz-servc-write:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: murtz
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: manage_identity
+          value: "false"
+        - key: path
+          value: servc/data/client-secrets/*,servc/metadata/client-secrets/*,servc/delete/client-secrets/*,servc/undelete/client-secrets/*,servc/destroy/client-secrets/*,servc/data/iac/*,servc/metadata/iac/*,servc/delete/iac/*,servc/undelete/iac/*,servc/destroy/iac/*,servc/data/oauth/*,servc/metadata/oauth/*,servc/delete/oauth/*,servc/undelete/oauth/*,servc/destroy/oauth/*
+        - key: capabilities
+          value: create,read,update,delete,list,patch
+
+    openbao-oidc-murtz:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: murtz
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: manage_identity
+          value: "false"
+        - key: path
+          value: onprem/data/authelia/murtz
+        - key: capabilities
+          value: read,update,patch
+
+    openbao-oidc-murtz-browse:
+      enabled: true
+      type: openbao
+      provider: oidc
+      name: murtz
+      vars:
+        - key: input
+          value: ""
+        - key: output
+          value: ""
+        - key: path
+          value: onprem/metadata/authelia
+        - key: capabilities
+          value: list
+
+    s3-backups-b2:
+      enabled: true
+      type: s3
+      provider: b2
+      name: thorin-backups
+      vars:
+        - key: input
+          value: onprem/vendor/blackblaze
+        - key: output
+          value: onprem/dynamic/s3-thorin-backups
+        - key: lifecyle
+          value: "true"
+
+    s3-openbao-backups:
+      enabled: true
+      type: s3
+      provider: b2
+      name: thorin-openbao-backups
+      vars:
+        - key: input
+          value: onprem/vendor/blackblaze
+        - key: output
+          value: onprem/dynamic/s3-openbao-backups
+        - key: lifecyle
+          value: "true"
+
+    s3-thanos:
+      enabled: true
+      type: s3
+      provider: minio
+      name: thanos
+      vars:
+        - key: input
+          value: onprem/dynamic/minio-root
+        - key: output
+          value: onprem/dynamic/s3-thanos
+
+    s3-backups-k8s:
+      enabled: true
+      type: s3
+      provider: minio
+      name: db-backups
+      vars:
+        - key: input
+          value: onprem/dynamic/minio-root
+        - key: output
+          value: onprem/dynamic/s3-db-backups
+
+    s3-servc-tfstate:
+      enabled: true
+      type: s3
+      provider: minio
+      name: servc-tfstate
+      vars:
+        - key: input
+          value: onprem/dynamic/minio-root
+        - key: output
+          value: onprem/dynamic/s3-servc-tfstate
+
+    # Separate Crossplane state and credentials for the CNPG cutover.
+    postgres-cnpg-app-creds:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: postgres_cnpg_app
+      vars:
+        - key: input
+          value: onprem/dynamic/postgres-cnpg-app-creds
+        - key: properties
+          value: affine,authelia,bitwarden,coder,cognee,gitea,grafana,immich,librechat,litellm,sure
+        - key: value-types
+          value: password,password,password,password,password,password,password,password,password,password,password
+        - key: specialchars
+          value: no,no,no,no,no,no,no,no,no,no,no
+        - key: output
+          value: none
+
+    postgres-cnpg-authelia:
+      enabled: true
+      type: postgres
+      provider: db
+      name: authelia
+      vars:
+        - &cnpgAdminInput
+          key: input
+          value: 'onprem/{{ .Values.postgres.pushSecret.pushKey }}'
+        - &cnpgAppPasswords
+          key: credentialpath
+          value: onprem/dynamic/postgres-cnpg-app-creds
+        - key: passwordkey
+          value: authelia
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-authelia
+
+    postgres-cnpg-coder:
+      enabled: true
+      type: postgres
+      provider: db
+      name: coder
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: coder
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-coder
+
+    postgres-cnpg-gitea:
+      enabled: true
+      type: postgres
+      provider: db
+      name: gitea
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: gitea
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-gitea
+
+    postgres-cnpg-grafana:
+      enabled: true
+      type: postgres
+      provider: db
+      name: grafana
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: grafana
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-grafana
+
+    gitea-keda-token:
+      enabled: true
+      type: token
+      provider: gitea
+      name: keda
+      vars:
+        - key: gitea_url
+          value: https://git.{{ .Values.domains.external }}
+        - key: credentialpath
+          value: onprem/vendor/gitea
+        - key: usernamekey
+          value: root-username
+        - key: passwordkey
+          value: root-password
+        - key: output
+          value: onprem/dynamic/gitea-keda
+
+    gitea-argocd:
+      enabled: true
+      type: user
+      provider: gitea
+      name: argocd
+      vars:
+        - key: gitea_url
+          value: https://git.{{ .Values.domains.external }}
+        - key: credentialpath
+          value: onprem/vendor/gitea
+        - key: provider_usernamekey
+          value: root-username
+        - key: provider_passwordkey
+          value: root-password
+        - key: usercredentialpath
+          value: onprem/dynamic/gitea-user-creds
+        - key: passwordkey
+          value: argocd
+
+    gitea-argocd-token:
+      enabled: true
+      type: token
+      provider: gitea
+      name: argocd
+      vars:
+        - key: gitea_url
+          value: https://git.{{ .Values.domains.external }}
+        - key: credentialpath
+          value: onprem/dynamic/gitea-user-creds
+        - key: passwordkey
+          value: argocd
+        - key: output
+          value: onprem/dynamic/gitea-argocd
+
+    gitea-rennovate:
+      enabled: true
+      type: user
+      provider: gitea
+      name: rennovate
+      vars:
+        - key: gitea_url
+          value: https://git.{{ .Values.domains.external }}
+        - key: credentialpath
+          value: onprem/vendor/gitea
+        - key: provider_usernamekey
+          value: root-username
+        - key: provider_passwordkey
+          value: root-password
+        - key: usercredentialpath
+          value: onprem/dynamic/gitea-user-creds
+        - key: passwordkey
+          value: rennovate
+
+    gitea-rennovate-token:
+      enabled: true
+      type: token
+      provider: gitea
+      name: rennovate
+      vars:
+        - key: gitea_url
+          value: https://git.{{ .Values.domains.external }}
+        - key: credentialpath
+          value: onprem/dynamic/gitea-user-creds
+        - key: passwordkey
+          value: rennovate
+        - key: output
+          value: onprem/dynamic/gitea-rennovate
+
+    gitea-chintan:
+      enabled: true
+      type: user
+      provider: gitea
+      name: chintan
+      vars:
+        - key: gitea_url
+          value: https://git.{{ .Values.domains.external }}
+        - key: credentialpath
+          value: onprem/vendor/gitea
+        - key: provider_usernamekey
+          value: root-username
+        - key: provider_passwordkey
+          value: root-password
+        - key: usercredentialpath
+          value: onprem/dynamic/gitea-user-creds
+        - key: passwordkey
+          value: chintan
+
+    gitea-chintan-token:
+      enabled: true
+      type: token
+      provider: gitea
+      name: chintan
+      vars:
+        - key: gitea_url
+          value: https://git.{{ .Values.domains.external }}
+        - key: credentialpath
+          value: onprem/dynamic/gitea-user-creds
+        - key: passwordkey
+          value: chintan
+        - key: output
+          value: onprem/dynamic/gitea-chintan
+
+    gitea-servc-github-actions-download-token:
+      enabled: true
+      type: orgsecret
+      provider: gitea
+      name: GH_ACTIONS_DOWNLOAD_TOKEN
+      vars:
+        - key: path
+          value: onprem/vendor/github
+        - key: property
+          value: token
+        - key: org
+          value: serv-c
+        - key: gitea_url
+          value: https://git.yusufali.ca
+        - key: credentialpath
+          value: onprem/vendor/gitea
+        - key: usernamekey
+          value: root-username
+        - key: passwordkey
+          value: root-password
+
+    gitea-servc-vault-addr:
+      enabled: true
+      type: orgsecret
+      provider: gitea
+      name: VAULT_ADDR
+      vars:
+        - key: path
+          value: onprem/dynamic/vault-user-servc
+        - key: property
+          value: vault-addr
+        - key: org
+          value: serv-c
+        - key: gitea_url
+          value: https://git.yusufali.ca
+        - key: credentialpath
+          value: onprem/vendor/gitea
+        - key: usernamekey
+          value: root-username
+        - key: passwordkey
+          value: root-password
+
+    gitea-servc-vault-token:
+      enabled: true
+      type: orgsecret
+      provider: gitea
+      name: VAULT_TOKEN
+      vars:
+        - key: path
+          value: onprem/dynamic/vault-user-servc
+        - key: property
+          value: token
+        - key: org
+          value: serv-c
+        - key: gitea_url
+          value: https://git.yusufali.ca
+        - key: credentialpath
+          value: onprem/vendor/gitea
+        - key: usernamekey
+          value: root-username
+        - key: passwordkey
+          value: root-password
+
+domains:
+  internal: asd
+  external: asd
+
+authelia:
+  gatewayAuthNamespaces:
+    - mordor
+    - media
+  enabled: true
+  database:
+    remoteKey: dynamic/postgres-cnpg-app-authelia
+
+  secrets:
+    remoteKey: vendor/selfhosted-app-tokens
+
+  users:
+    - name: yusuf
+      remoteKey: authelia/yusuf
+    - name: salihah
+      remoteKey: authelia/salihah
+    - name: murtz
+      remoteKey: authelia/murtz
+
+  clients:
+    client_remote_key: dynamic/authelia-client-creds
+    lifespans:
+      custom:
+        coder:
+          refresh_token: 48h
+    authorization_policies:
+      litellm-admins:
+        default_policy: deny
+        rules:
+          - policy: one_factor
+            subject: group:media-admin
+      silo-admins:
+        default_policy: deny
+        rules:
+          - policy: one_factor
+            subject: group:media-admin
+    claims_policies:
+      openbao:
+        id_token:
+          - preferred_username
+      servc-mcp:
+        access_token:
+          - email
+          - email_verified
+    hmac:
+      remoteKey: vendor/authelia
+      property: hmac-secret
+    jwks-private:
+      remoteKey: vendor/authelia
+      property: jwks-private
+    jwks-public:
+      remoteKey: vendor/authelia
+      property: jwks-public
+
+    list:
+      cognee:
+        client_id: cognee
+        client_name: Cognee
+        client_secret_property: client-secret-cognee
+        oidc:
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: true
+          pkce_challenge_method: S256
+          redirect_uris:
+            - https://cognee.{{ .Values.domains.external }}/oauth2/callback
+          scopes:
+            - openid
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          token_endpoint_auth_method: client_secret_basic
+
+      librechat:
+        client_id: librechat
+        client_name: LibreChat
+        client_secret_property: client-secret-librechat
+        oidc:
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: true
+          pkce_challenge_method: S256
+          redirect_uris:
+            - https://chat.{{ .Values.domains.external }}/oauth/openid/callback
+            - https://chat.{{ .Values.domains.external }}/api/admin/oauth/openid/callback
+          scopes:
+            - openid
+            - profile
+            - email
+            - groups
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_post
+
+      litellm:
+        client_id: litellm
+        client_name: LiteLLM
+        client_secret_property: client-secret-litellm
+        oidc:
+          public: false
+          authorization_policy: litellm-admins
+          consent_mode: implicit
+          require_pkce: true
+          pkce_challenge_method: S256
+          redirect_uris:
+            - https://litellm.{{ .Values.domains.external }}/sso/callback
+          scopes:
+            - openid
+            - profile
+            - email
+            - groups
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          token_endpoint_auth_method: client_secret_basic
+
+      coder:
+        client_id: coder
+        client_name: Coder
+        client_secret_property: client-secret-coder
+        oidc:
+          lifespan: coder
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: false
+          redirect_uris:
+            - https://{{ tpl .Values.coder.route.domain . }}/api/v2/users/oidc/callback
+          scopes:
+            - openid
+            - profile
+            - email
+            - offline_access
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+            - refresh_token
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_post
+
+      silo:
+        client_id: silo
+        client_name: Silo
+        client_secret_property: client-secret-silo
+        oidc:
+          public: false
+          authorization_policy: silo-admins
+          consent_mode: implicit
+          require_pkce: false
+          redirect_uris:
+            - https://s3-minio.{{ .Values.domains.external }}/oauth_callback
+          scopes:
+            - openid
+            - profile
+            - email
+            - groups
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_basic
+
+      sure:
+        client_id: sure
+        client_name: Sure
+        client_secret_property: client-secret-sure
+        oidc:
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: true
+          pkce_challenge_method: S256
+          redirect_uris:
+            - https://sure.yusufali.ca/auth/openid_connect/callback
+          scopes:
+            - openid
+            - profile
+            - email
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_basic
+
+      affine:
+        client_id: affine
+        client_name: AFFiNE
+        client_secret_property: client-secret-affine
+        oidc:
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: true
+          pkce_challenge_method: S256
+          redirect_uris:
+            - https://miro.yusufali.ca/oauth/callback
+          scopes:
+            - openid
+            - profile
+            - email
+            - groups
+            - offline_access
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_post
+
+      servc-nonprod:
+        client_id: servc-nonprod
+        client_name: Servc Nonprod MCP
+        client_secret_property: client-secret-servc
+        oidc:
+          claims_policy: servc-mcp
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: true
+          pkce_challenge_method: S256
+          redirect_uris:
+            - https://chatgpt.com/connector_platform_oauth_redirect
+            - https://nonprod-api.servc.io/auth/callback/onprem
+            - https://api.servc.io/auth/callback/onprem
+          audience:
+            - https://nonprod-api.servc.io/mcp/onprem
+            - https://nonprod-mcp.modlin.ai/mcp/onprem
+            - https://mcp.modlin.ai/mcp/gptplugin
+          requested_audience_mode: implicit
+          scopes:
+            - openid
+            - profile
+            - email
+            - offline_access
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+            - refresh_token
+          access_token_signed_response_alg: RS256
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_post
+
+      grafana:
+        client_id: grafana
+        client_name: Grafana
+        client_secret_property: client-secret-grafana
+        oidc:
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: true
+          pkce_challenge_method: S256
+          redirect_uris:
+            - https://grafana.yusufali.ca/login/generic_oauth
+            - https://grafana-us.servc.io/login/generic_oauth
+          scopes:
+            - openid
+            - profile
+            - email
+            - groups
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_basic
+
+      argocd:
+        client_id: argocd
+        client_name: Argo CD
+        client_secret_property: client-secret-argocd
+        oidc:
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: false
+          redirect_uris:
+            - https://argocd.yusufali.ca/auth/callback
+            - https://argocd-us.servc.io/auth/callback
+          scopes:
+            - openid
+            - profile
+            - email
+            - groups
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_basic
+
+      gitea:
+        client_id: gitea
+        client_name: Gitea
+        client_secret_property: client-secret-gitea
+        oidc:
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: false
+          redirect_uris:
+            - https://git.yusufali.ca/user/oauth2/gitea/callback
+          scopes:
+            - openid
+            - profile
+            - email
+            - groups
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_post
+
+      immich:
+        client_id: immich
+        client_name: immich
+        client_secret_property: client-secret-immich
+        oidc:
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: true
+          pkce_challenge_method: S256
+          redirect_uris:
+            - https://photos.yusufali.ca/auth/login
+            - https://photos.yusufali.ca/user-settings
+            - app.immich:///oauth-callback
+          scopes:
+            - openid
+            - profile
+            - email
+            - groups
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_basic
+
+      filebrowse:
+        client_id: filebrowse
+        client_name: FileBrowser
+        client_secret_property: client-secret-filebrowse
+        oidc:
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: false
+          redirect_uris:
+            - https://drive.yusufali.ca/api/auth/oidc/callback
+          scopes:
+            - openid
+            - profile
+            - email
+            - groups
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_post
+
+      bitwarden:
+        client_id: bitwarden
+        client_name: Vaultwarden
+        client_secret_property: client-secret-bitwarden
+        oidc:
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: true
+          pkce_challenge_method: S256
+          redirect_uris:
+            - https://bitwarden.yusufali.ca/identity/connect/oidc-signin
+          scopes:
+            - openid
+            - offline_access
+            - profile
+            - email
+            - groups
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+            - refresh_token
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_basic
+
+      openbao:
+        client_id: openbao
+        client_name: OpenBao
+        client_secret_property: client-secret-openbao
+        oidc:
+          claims_policy: openbao
+          public: false
+          authorization_policy: one_factor
+          consent_mode: implicit
+          require_pkce: false
+          redirect_uris:
+            - https://vault.{{ .Values.domains.external }}/ui/vault/auth/oidc/oidc/callback
+            - http://localhost:8250/oidc/callback
+          scopes:
+            - openid
+            - profile
+            - email
+            - groups
+          response_types:
+            - code
+          grant_types:
+            - authorization_code
+          access_token_signed_response_alg: none
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_basic
+
+redis:
+  image:
+    registry: ""
+    repository: redis
+
+  resources:
+    cpu: 50m
+    memory: 256Mi
+
+pypi:
+  image:
+    registry: "dockerhub.{{ .Values.domains.external }}/"
+    repository: pypiserver/pypiserver
+    tag: latest
+
+  resources:
+    cpu: 250m
+    memory: 64Mi
+
+npm:
+  image:
+    registry: "dockerhub.{{ .Values.domains.external }}/"
+    repository: verdaccio/verdaccio
+    tag: 6.1.6
+
+  resources:
+    cpu: 1500m
+    memory: 800Mi
+
+registry:
+  image:
+    repository: library/registry
+
+  resources:
+    memory: 1Gi
+
+minio:
+  image:
+    registry: "dockerhub.{{ .Values.domains.external }}/"
+    repository: pgsty/silo
+    digest: sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
+
+  storage:
+    size: 20Gi
+
+  resources:
+    cpu: 250m
+    memory: 512Mi
+
+bandersnatch:
+  image:
+    registry: "dockerhub.{{ .Values.domains.external }}/"
+    repository: pypa/bandersnatch
+    tag: 3.14
+
+  resources:
+    cpu: 100m
+    memory: 64Mi
+
+  packages:
+    - a2wsgi
+    - absl-py
+    - aenum
+    - agent-detector
+    - aiodns
+    - aiohappyeyeballs
+    - aiohttp
+    - aiohttp-retry
+    - aiosignal
+    - alembic
+    - altair
+    - annotated-doc
+    - annotated-types
+    - anyio
+    - argcomplete
+    - arro3-core
+    - arviz
+    - ast-serialize
+    - asttokens
+    - astunparse
+    - attrs
+    - audioop-lts
+    - authlib
+    - Authlib
+    - babel
+    - backoff
+    - backports-zstd
+    - bcrypt
+    - berserk
+    - bidict
+    - blinker
+    - borb
+    - boto3
+    - botocore
+    - brotli
+    - build
+    - cachetools
+    - capi-param-builder-python
+    - certifi
+    - cffi
+    - chardet
+    - charset_normalizer
+    - chess
+    - chess-com
+    - civitai-comfy-nodes
+    - click
+    - cloudpickle
+    - colorama
+    - comfy-script
+    - comfyui-ib-customnodes
+    - comfyui-tooling-nodes
+    - comm
+    - contourpy
+    - coverage
+    - cryptography
+    - curlify
+    - cycler
+    - decorator
+    - delta-spark
+    - deltalake
+    - deprecated
+    - detect-installer
+    - diff-cover
+    - discord-py
+    - distro
+    - dm-tree
+    - dnspython
+    - docutils
+    - duckdb
+    - durationpy
+    - dynaconf
+    - email-validator
+    - et-xmlfile
+    - executing
+    - facebook-business
+    - fastapi
+    - fastapi-cli
+    - fastapi-cloud-cli
+    - fastar
+    - flask
+    - flatbuffers
+    - fonttools
+    - frozenlist
+    - fsspec
+    - gast
+    - google-ads
+    - google-analytics-admin
+    - google-analytics-data
+    - google-api-core
+    - google-auth
+    - google-auth-oauthlib
+    - google-meridian
+    - google_pasta
+    - googleapis-common-protos
+    - grpcio
+    - grpcio-status
+    - grpcio-tools
+    - gunicorn
+    - h11
+    - h5netcdf
+    - h5py
+    - httpcore
+    - httpcore2
+    - httptools
+    - httpx
+    - httpx2
+    - id
+    - idna
+    - immutabledict
+    - importlib-metadata
+    - iniconfig
+    - inquirerpy
+    - invoke
+    - ipython
+    - ipython-pygments-lexers
+    - ipywidgets
+    - itsdangerous
+    - jaraco-classes
+    - jaraco-context
+    - jaraco-functools
+    - jax
+    - jaxlib
+    - jedi
+    - jeepney
+    - jinja2
+    - jiter
+    - jmespath
+    - joblib
+    - joserfc
+    - jsonpatch
+    - jsonpointer
+    - jsonschema
+    - jsonschema-specifications
+    - jupyterlab-widgets
+    - keras
+    - keyring
+    - kiwisolver
+    - kubernetes
+    - kubernetes-stubs-elephant-fork
+    - langchain
+    - langchain-core
+    - langchain-mcp-adapters
+    - langchain-openai
+    - langchain-protocol
+    - langgraph
+    - langgraph-checkpoint
+    - langgraph-prebuilt
+    - langgraph-sdk
+    - langsmith
+    - libclang
+    - librt
+    - mailjet-rest
+    - mako
+    - markdown-it-py
+    - markupsafe
+    - matplotlib
+    - matplotlib-inline
+    - mcp
+    - mcp-types
+    - mdurl
+    - ml_dtypes
+    - mmh3
+    - more-itertools
+    - multidict
+    - mypy
+    - mypy_extensions
+    - mysql-connector-python
+    - namex
+    - narwhals
+    - natsort
+    - ndjson
+    - nest-asyncio2
+    - networkx
+    - nh3
+    - numpy
+    - oauthlib
+    - openai
+    - openpyxl
+    - opentelemetry-api
+    - opentelemetry-exporter-http-transport
+    - opentelemetry-exporter-otlp-common
+    - opentelemetry-exporter-otlp-proto-common
+    - opentelemetry-exporter-otlp-proto-http
+    - opentelemetry-proto
+    - opentelemetry-sdk
+    - opentelemetry-semantic-conventions
+    - opt_einsum
+    - optree
+    - orjson
+    - ormsgpack
+    - overrides
+    - packaging
+    - pandas
+    - pandas-stubs
+    - paramiko
+    - parso
+    - pathspec
+    - patsy
+    - pexpect
+    - pfzy
+    - pika
+    - pillow
+    - platformdirs
+    - pluggy
+    - polars
+    - polars-runtime-32
+    - prettytable
+    - prompt-toolkit
+    - propcache
+    - proto-plus
+    - protobuf
+    - psutil
+    - psycopg2-binary
+    - ptyprocess
+    - pure-eval
+    - py-cpuinfo
+    - py4j
+    - pyarr
+    - pyarrow
+    - pyarrow-stubs
+    - pyasn1
+    - pyasn1-modules
+    - pycares
+    - pycountry
+    - pycparser
+    - pycryptodome
+    - pydantic
+    - pydantic-core
+    - pydantic-extra-types
+    - pydantic-settings
+    - pygments
+    - pyiceberg
+    - pyiceberg-core
+    - pyjwt
+    - pynacl
+    - pyparsing
+    - pyproject_hooks
+    - pyroaring
+    - pyspark
+    - pytest
+    - python-dateutil
+    - python-dotenv
+    - python-multipart
+    - pytz
+    - pyyaml
+    - questionary
+    - readme-renderer
+    - redis
+    - referencing
+    - regex
+    - requests
+    - requests-oauthlib
+    - requests-toolbelt
+    - rfc3986
+    - rich
+    - rich-toolkit
+    - rignore
+    - rpds-py
+    - runpod
+    - runpod-flash
+    - s3transfer
+    - scipy
+    - secretstorage
+    - sentry-sdk
+    - servc
+    - setuptools
+    - shellingham
+    - shopifyapp
+    - simplejson
+    - six
+    - sniffio
+    - sqlalchemy
+    - sqlfluff
+    - sqlglot
+    - sqlglotc
+    - sqlglotrs
+    - sse-starlette
+    - stack-data
+    - starlette
+    - statsmodels
+    - stockfish
+    - strictyaml
+    - stripe
+    - tblib
+    - tenacity
+    - tensorflow
+    - termcolor
+    - tf-keras
+    - tfp-nightly
+    - tiktoken
+    - tomli
+    - tomlkit
+    - tqdm
+    - tqdm-loggable
+    - traitlets
+    - truststore
+    - twine
+    - typer
+    - types-authlib
+    - types-cffi
+    - types-grpcio
+    - types-protobuf
+    - types-pyopenssl
+    - types-python-dateutil
+    - types-pyyaml
+    - types-redis
+    - types-requests
+    - types-setuptools
+    - types-simplejson
+    - typing-extensions
+    - typing-inspection
+    - tzdata
+    - urllib3
+    - uuid-utils
+    - uvicorn
+    - uvloop
+    - vastai
+    - watchdog
+    - watchfiles
+    - wcwidth
+    - websocket-client
+    - websockets
+    - werkzeug
+    - wheel
+    - widgetsnbextension
+    - wrapt
+    - xarray
+    - xarray-einstats
+    - xdg
+    - xxhash
+    - yarl
+    - zipp
+    - zstandard
+
+gitea:
+  actions:
+    maxRunners: 5
+
+    resources:
+      requests:
+        memory: "2Gi"
+        cpu: "1"
+      limits:
+        memory: "4Gi"
+        cpu: "2"
+
+secretSync:
+  - name: cognee
+    input:
+      kind: ClusterSecretStore
+      name: vault
+      path: dynamic/cognee-tenant-mmm
+      properties:
+        - token
+        - url
+        - hostname
+    output:
+      kind: ClusterSecretStore
+      name: servc
+      path: iac/cognee
+      properties:
+        token: cognee-api-key
+        url: cognee-url
+        hostname: cognee-hostname
+
+  - name: litellm
+    input:
+      kind: ClusterSecretStore
+      name: vault
+      path: dynamic/litellm
+      properties:
+        - master-key
+        - hostname
+        - url
+        - internal-url
+    output:
+      kind: ClusterSecretStore
+      name: servc
+      path: iac/litellm
+      properties:
+        master-key: master-key
+        hostname: hostname
+        url: url
+        internal-url: internal-url
+
+  - name: authelia-oidc-clients
+    input:
+      kind: ClusterSecretStore
+      name: vault
+      path: dynamic/authelia-client-creds
+      properties:
+        - client-secret-argocd
+        - client-secret-grafana
+        - client-secret-servc
+    output:
+      kind: ClusterSecretStore
+      name: servc
+      path: iac/authelia
+      properties:
+        client-secret-argocd: client-secret-argocd
+        client-secret-grafana: client-secret-grafana
+        client-secret-servc: client-secret-servc
+
+  - name: gitea
+    refreshInterval: 1m
+    input:
+      kind: ClusterSecretStore
+      name: vault
+      path: dynamic/gitea-chintan
+      properties:
+        - username
+        - token
+      data:
+        - secretKey: runner-token
+          remoteRef:
+            key: vendor/gitea
+            property: runner-token
+        - secretKey: keda-token
+          remoteRef:
+            key: dynamic/gitea-keda
+            property: token
+    output:
+      kind: ClusterSecretStore
+      name: servc
+      path: iac/gitea
+      properties:
+        username: username
+        token: token
+        runner-token: runner-token
+        keda-token: keda-token
+
+  - name: docker
+    input:
+      kind: ClusterSecretStore
+      name: vault
+      path: vendor/docker
+      properties:
+        - private-host
+        - private-username
+        - private-password
+      data:
+        - secretKey: host-mirror
+          remoteRef:
+            key: dynamic/docker-mirror
+            property: hostname
+        - secretKey: mirror-username
+          remoteRef:
+            key: dynamic/docker-mirror
+            property: username
+        - secretKey: mirror-password
+          remoteRef:
+            key: dynamic/docker-mirror
+            property: password
+    output:
+      kind: ClusterSecretStore
+      name: servc
+      path: iac/docker
+      properties:
+        private-host: host
+        private-username: username
+        private-password: password
+        host-mirror: host-mirror
+        mirror-username: mirror-username
+        mirror-password: mirror-password
+
+  - name: npm
+    input:
+      kind: ClusterSecretStore
+      name: vault
+      path: dynamic/npm
+      properties:
+        - host
+        - password
+        - username
+        - read-username
+        - read-password
+    output:
+      kind: ClusterSecretStore
+      name: servc
+      path: iac/npm
+      properties:
+        host: host
+        password: npm_write_pass
+        username: npm_write_user
+        read-username: npm_read_user
+        read-password: npm_read_pass
+
+  - name: pip
+    input:
+      kind: ClusterSecretStore
+      name: vault
+      path: dynamic/pypi
+      properties:
+        - url
+        - password
+        - username
+    output:
+      kind: ClusterSecretStore
+      name: servc
+      path: iac/pip
+      properties:
+        url: url
+        password: token
+        username: username
+
+  - name: coder-postgres
+    input:
+      kind: ClusterSecretStore
+      name: vault
+      path: dynamic/postgres-cnpg-app-coder
+      properties:
+        - url
+    output:
+      kind: ClusterSecretStore
+      name: servc
+      path: nonprod/coder-postgres-secret
+      properties:
+        url: onprem-url
+
+  - name: vault
+    input:
+      kind: ClusterSecretStore
+      name: vault
+      path: dynamic/vault-user-servc
+      properties:
+        - token
+        - vault-addr
+    output:
+      kind: ClusterSecretStore
+      name: servc
+      path: iac/vault
+      properties:
+        vault-addr: vault-addr
+        token: vault-token
+
+coder:
+  enabled: true
+  namespace: kube-platform
+
+  route:
+    domain: coder.{{ .Values.domains.external }}
+    annotations: {}
+  env:
+    - name: CODER_OAUTH2_PROVIDER_ENABLE
+      value: "true"
+    - name: CODER_EXPERIMENTS
+      value: "mcp-server-http"
+    - name: CODER_OAUTH2_GITHUB_DEFAULT_PROVIDER_ENABLE
+      value: "false"
+    - name: CODER_DISABLE_PASSWORD_AUTH
+      value: "true"
+    - name: CODER_OIDC_ISSUER_URL
+      value: https://auth.{{ .Values.domains.external }}
+    - name: CODER_OIDC_CLIENT_ID
+      value: '{{ .Values.authelia.clients.list.coder.client_id }}'
+    - name: CODER_OIDC_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: coder-oauth-secrets
+          key: CODER_OIDC_CLIENT_SECRET
+    - name: CODER_OIDC_SIGN_IN_TEXT
+      value: "Sign in with Authelia"
+    - name: CODER_OIDC_IGNORE_EMAIL_VERIFIED
+      value: "false"
+    - name: CODER_OIDC_EMAIL_FIELD
+      value: email
+    - name: CODER_OIDC_USERNAME_FIELD
+      value: preferred_username
+    - name: CODER_OIDC_SCOPES
+      value: "openid,profile,email,offline_access"
+
+  targetNamespaces:
+    - servc-nonprod
+    - servc-prod
+    - media
+
+  serviceAccount:
+    create: true
+    name: coder-service-account
+
+  secretStore:
+    secretStoreName: vault
+    secretStoreKind: ClusterSecretStore
+    remoteRef: dynamic/postgres-cnpg-app-coder
+    property: url

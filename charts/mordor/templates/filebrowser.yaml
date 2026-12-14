@@ -1,0 +1,97 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .Values.project }}-filebrowser
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+  destination:
+    namespace: {{ .Release.Namespace }}
+    server: "https://kubernetes.default.svc"
+  project: {{ .Values.project }}
+  sources:
+    - path: charts/template-single
+      repoURL: https://github.com/drgroot/kubespray.git
+      targetRevision: HEAD
+      helm:
+        values: |
+          fullnameOverride: filebrowser
+
+          {{- with .Values.storage }}
+          storageclasses:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+          {{- with .Values.domains }}
+          domains:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        valueFiles:
+          - $values/charts/mordor/filebrowser.values.yaml
+    - repoURL: https://github.com/drgroot/kubespray.git
+      targetRevision: HEAD
+      ref: values
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: filebrowser-config
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault
+    kind: ClusterSecretStore
+  target:
+    name: filebrowser-config
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      engineVersion: v2
+      data:
+        config.yaml: |
+          http:
+            port: 80
+            baseURL: "/"
+            externalUrl: "https://drive.yusufali.ca"
+            internalUrl: "http://filebrowser:80"
+            trustProxyHeaders: true
+          server:
+            database:
+              path: "/home/filebrowser/data/database.sqlite"
+            cacheDir: "/home/filebrowser/data/tmp"
+            sources:
+              - path: "/srv"
+                config:
+                  defaultEnabled: true
+                  defaultUserScope: "/users"
+                  # Required by the pinned 2.0.2 release to append the username.
+                  # Existing accounts keep their saved scopes; update those in User Management.
+                  createUserDir: true
+                  defaultPermissions:
+                    view: true
+                    download: true
+                    modify: true
+                    create: true
+                    delete: true
+          auth:
+            methods:
+              password:
+                enabled: false
+              oidc:
+                enabled: true
+                clientId: "filebrowse"
+                clientSecret: {{ "{{" }} .clientSecret | toJson {{ "}}" }}
+                issuerUrl: "https://auth.yusufali.ca"
+                scopes: "openid profile email groups"
+                userIdentifier: "preferred_username"
+                adminGroup: "media-admin"
+  data:
+    - secretKey: clientSecret
+      remoteRef:
+        key: dynamic/authelia-client-creds
+        property: client-secret-filebrowse

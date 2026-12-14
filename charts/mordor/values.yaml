@@ -1,0 +1,173 @@
+project: lol
+
+storage:
+  nobackup: thorin-nobackup
+  default: default
+  backup: default
+  ssd: default
+
+domains:
+  internal: example.com
+  external: exampe.com
+
+mcpGateway:
+  image:
+    name: docker.io/yusufali/mcp-gateway
+    tag: latest
+    mirror: dockerhub.yusufali.ca
+  env:
+    GITEA_URL: http://gitea-http.kube-platform.svc.cluster.local:3000
+    PROMETHEUS_URL: http://thanos-query.system-monitoring.svc:9090
+    LITELLM_IMAGE_URL: http://litellm.system-agents.svc.cluster.local:4000/v1
+    LITELLM_IMAGE_MODEL: gpt-image-2.6-flare
+
+crossplane:
+  enabled: true
+  iac:
+    mcp-gateway-image:
+      enabled: true
+      type: model
+      provider: litellm
+      vars:
+        - key: input
+          value: onprem/dynamic/litellm
+        - key: model
+          value: '{{ .Values.mcpGateway.env.LITELLM_IMAGE_MODEL }}'
+        - key: enable_expire
+          value: "48"
+        - key: output
+          value: onprem/dynamic/mcp-gateway-image
+
+    s3-affine:
+      enabled: true
+      type: s3
+      provider: minio
+      name: affine
+      vars:
+        - key: input
+          value: onprem/dynamic/minio-root
+        - key: output
+          value: onprem/dynamic/s3-affine
+
+    s3-sure:
+      enabled: true
+      type: s3
+      provider: minio
+      name: sure
+      vars:
+        - key: input
+          value: onprem/dynamic/minio-root
+        - key: output
+          value: onprem/dynamic/s3-sure
+
+    postgres-cnpg-affine:
+      enabled: true
+      type: postgres
+      provider: db
+      name: affine
+      vars:
+        - &cnpgAdminInput
+          key: input
+          value: onprem/dynamic/postgres-cnpg
+        - &cnpgAppPasswords
+          key: credentialpath
+          value: onprem/dynamic/postgres-cnpg-app-creds
+        - key: passwordkey
+          value: affine
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-affine
+        - key: database_name
+          value: affine
+        - key: enable_pgvector
+          value: "true"
+        - key: extensions
+          value: '["pgcrypto"]'
+
+    postgres-cnpg-bitwarden:
+      enabled: true
+      type: postgres
+      provider: db
+      name: bitwarden
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: bitwarden
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-bitwarden
+
+    postgres-cnpg-immich:
+      enabled: true
+      type: postgres
+      provider: db
+      name: immich
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: immich
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-immich
+        - key: database_name
+          value: immich
+        - key: enable_pgvector
+          value: "true"
+        # earthdistance installs cube as a dependency.
+        - key: extensions
+          value: '["earthdistance","pg_trgm","unaccent","uuid-ossp","vchord"]'
+
+    postgres-cnpg-sure:
+      enabled: true
+      type: postgres
+      provider: db
+      name: sure
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: sure
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-sure
+        - key: extensions
+          value: '["pgcrypto"]'
+
+    postiz-credentials:
+      enabled: true
+      type: valuegen
+      provider: openbao
+      name: postiz
+      vars:
+        - key: input
+          value: onprem/dynamic/postiz-credentials
+        - key: properties
+          value: postiz,temporal,jwt
+
+    postgres-cnpg-postiz:
+      enabled: true
+      type: postgres
+      provider: db
+      name: postiz
+      vars:
+        - *cnpgAdminInput
+        - &postizCredentials
+          key: credentialpath
+          value: onprem/dynamic/postiz-credentials
+        - key: passwordkey
+          value: postiz
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-postiz
+
+    postgres-cnpg-postiz-temporal:
+      enabled: true
+      type: postgres
+      provider: db
+      name: postiz_temporal
+      vars:
+        - *cnpgAdminInput
+        - *postizCredentials
+        - key: passwordkey
+          value: temporal
+        - key: additional_databases
+          value: '["postiz_temporal_visibility"]'
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-postiz-temporal

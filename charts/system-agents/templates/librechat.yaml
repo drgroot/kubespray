@@ -1,0 +1,350 @@
+{{- $host := printf "chat.%s" .Values.domains.external -}}
+{{- $url := printf "https://%s" $host -}}
+{{- $sureHost := printf "sure.%s" .Values.domains.external -}}
+{{- $coderHost := printf "coder.%s" .Values.domains.external -}}
+{{- $dbCredentials := .Values.librechat.postgres.secretName -}}
+{{- $inputLimits := dict -}}
+{{- if .Values.litellm.chatgpt.authPersistence.enabled -}}
+  {{- range $model, $limit := .Values.litellm.chatgpt.maxInputTokens -}}
+    {{- $_ := set $inputLimits (printf "codex-%s" $model) $limit -}}
+  {{- end -}}
+{{- end -}}
+{{- range $model := .Values.litellm.omlx.models -}}
+  {{- if $model.maxInputTokens -}}
+    {{- $_ := set $inputLimits $model.name $model.maxInputTokens -}}
+  {{- end -}}
+{{- end -}}
+{{- $tokenConfig := dict -}}
+{{- range $model := .Values.librechat.chatModels -}}
+  {{- $rates := index $.Values.librechat.tokenRates (trimPrefix "codex-" $model) -}}
+  {{- $context := index $inputLimits $model -}}
+  {{- if and $rates $context -}}
+    {{- $_ := set $tokenConfig $model (merge (dict "context" $context) $rates) -}}
+  {{- end -}}
+{{- end -}}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: librechat
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: {{ .Values.project }}
+  destination:
+    namespace: {{ .Release.Namespace }}
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+  source:
+    repoURL: oci://ghcr.io/librechat-ai/librechat-chart/librechat
+    path: .
+    targetRevision: {{ .Values.librechat.chartVersion | quote }}
+    helm:
+      releaseName: librechat
+      values: |
+        fullnameOverride: librechat
+        global:
+          librechat:
+            existingSecretName: librechat-credentials-env
+            env:
+              - name: OPENID_CLIENT_SECRET
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: OPENID_CLIENT_SECRET
+              - name: LITELLM_API_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: LITELLM_API_KEY
+              - name: LITELLM_URL
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: LITELLM_URL
+              - name: KEENABLE_API_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: KEENABLE_API_KEY
+              - name: CODER_MCP_CLIENT_ID
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: CODER_MCP_CLIENT_ID
+              - name: CODER_MCP_CLIENT_SECRET
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-provider-credentials
+                    key: CODER_MCP_CLIENT_SECRET
+              - name: ARR_MCP_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-arr-mcp-credentials
+                    key: ARR_MCP_TOKEN
+              - name: MONGODB_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-storage-credentials
+                    key: mongodb-passwords
+              - name: MONGO_URI
+                value: mongodb://librechat:$(MONGODB_PASSWORD)@librechat-mongodb:27017/LibreChat
+              - name: REDIS_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-storage-credentials
+                    key: redis-password
+              - name: REDIS_URI
+                value: redis://default:$(REDIS_PASSWORD)@librechat-redis:6379/0
+        enableServiceLinks: false
+        serviceAccount:
+          automount: false
+        updateStrategy:
+          type: Recreate
+        ingress:
+          enabled: false
+        deploymentAnnotations:
+          secret.reloader.stakater.com/reload: "librechat-provider-credentials,librechat-arr-mcp-credentials"
+        livenessProbe:
+          httpGet:
+            path: /livez
+            port: http
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+        librechat:
+          injectBundledCredentials:
+            mongodb: false
+            redis: false
+          imageVolume:
+            storageClassName: {{ .Values.storage.fast | quote }}
+          configEnv:
+            DOMAIN_CLIENT: {{ $url | quote }}
+            DOMAIN_SERVER: {{ $url | quote }}
+            ALLOW_EMAIL_LOGIN: "false"
+            ALLOW_REGISTRATION: "false"
+            ALLOW_SOCIAL_LOGIN: "true"
+            ALLOW_SOCIAL_REGISTRATION: "true"
+            OPENID_ISSUER: {{ printf "https://auth.%s" .Values.domains.external | quote }}
+            OPENID_CLIENT_ID: librechat
+            OPENID_CALLBACK_URL: /oauth/openid/callback
+            OPENID_SCOPE: "openid profile email groups"
+            OPENID_ADMIN_ROLE: media-admin
+            OPENID_ADMIN_ROLE_PARAMETER_PATH: groups
+            OPENID_ADMIN_ROLE_TOKEN_KIND: userinfo
+            OPENID_USE_PKCE: "true"
+            OPENID_GENERATE_NONCE: "true"
+            OPENID_BUTTON_LABEL: "Sign in with Authelia"
+            SEARCH: "true"
+            USE_REDIS: "true"
+            ENDPOINTS: agents,custom
+          configYamlContent: |
+            version: 1.3.19
+            cache: true
+            memory:
+              disabled: true
+            interface:
+              modelSelect: true
+              parameters: true
+              presets: true
+              webSearch: true
+              retentionMode: all
+              temporaryChatRetention: 720 # 30 days
+              generalChatRetention: 4320 # 180 days
+              retainAgentFiles: true
+              schedules:
+                use: true
+                create: true
+                maxPerUser: 50
+            webSearch:
+              searchProvider: keenable
+              scraperProvider: keenable
+              rerankerType: none
+              keenableApiKey: "${KEENABLE_API_KEY}"
+            mcpSettings:
+              allowedAddresses:
+                - "cognee-mcp.{{ .Release.Namespace }}.svc.cluster.local:8000"
+                - "mcp-gateway.mordor.svc.cluster.local:8080"
+                - {{ printf "%s:443" $sureHost | quote }}
+                - "arr-mcp.media.svc.cluster.local:6060"
+                - {{ printf "%s:443" $coderHost | quote }}
+            mcpServers:
+              memory:
+                title: Memory
+                type: streamable-http
+                url: "http://cognee-mcp.{{ .Release.Namespace }}.svc.cluster.local:8000/mcp"
+                timeout: 300000
+                requiresOAuth: false
+                requestHeaders:
+                  X-LibreChat-User-Email: '{{ `{{LIBRECHAT_USER_EMAIL}}` }}'
+                  X-LibreChat-User-Username: '{{ `{{LIBRECHAT_USER_USERNAME}}` }}'
+                  X-Cognee-Conversation-Id: '{{ `{{LIBRECHAT_BODY_CONVERSATIONID}}` }}'
+              media:
+                type: streamable-http
+                url: "http://arr-mcp.media.svc.cluster.local:6060/mcp"
+                requiresOAuth: false
+                headers:
+                  Authorization: "Bearer ${ARR_MCP_TOKEN}"
+              homeserver:
+                type: streamable-http
+                url: "http://mcp-gateway.mordor.svc.cluster.local:8080/mcp"
+                timeout: 150000
+                requiresOAuth: false
+                headers:
+                  Authorization: 'Bearer {{ `{{HOMESERVER_TOKEN}}` }}'
+                customUserVars:
+                  HOMESERVER_TOKEN:
+                    title: Homeserver token
+                    description: Enter image for image generation or your registered homeserver token for all tools.
+              servc:
+                title: ServC
+                type: streamable-http
+                url: "https://nonprod-mcp.modlin.ai/mcp"
+                requiresOAuth: false
+                headers:
+                  Authorization: 'Bearer {{ `{{SERVC_MCP_TOKEN}}` }}'
+                customUserVars:
+                  SERVC_MCP_TOKEN:
+                    title: ServC token
+                    description: Enter your ServC non-production platform token.
+              modlin:
+                title: Modlin
+                type: streamable-http
+                url: "https://mcp.modlin.ai/mcp"
+                requiresOAuth: false
+                headers:
+                  Authorization: 'Bearer {{ `{{MODLIN_MCP_TOKEN}}` }}'
+                customUserVars:
+                  MODLIN_MCP_TOKEN:
+                    title: Modlin token
+                    description: Enter your Modlin platform token.
+              sure:
+                type: streamable-http
+                url: {{ printf "https://%s/mcp" $sureHost | quote }}
+              coder:
+                type: streamable-http
+                url: {{ printf "https://%s/api/experimental/mcp/http" $coderHost | quote }}
+                requiresOAuth: true
+                oauth:
+                  authorization_url: {{ printf "https://%s/oauth2/authorize" $coderHost | quote }}
+                  token_url: {{ printf "https://%s/oauth2/tokens" $coderHost | quote }}
+                  client_id: "${CODER_MCP_CLIENT_ID}"
+                  client_secret: "${CODER_MCP_CLIENT_SECRET}"
+                  redirect_uri: {{ printf "%s/api/mcp/coder/oauth/callback" $url | quote }}
+            modelSpecs:
+              addedEndpoints: [agents]
+              list:
+                {{- range $index, $model := .Values.librechat.chatModels }}
+                - name: {{ printf "%s-memory" $model | quote }}
+                  label: {{ $model | quote }}
+                  {{- if eq $index 0 }}
+                  default: true
+                  {{- end }}
+                  mcpServers: [memory]
+                  preset:
+                    endpoint: LiteLLM
+                    model: {{ $model | quote }}
+                    promptPrefix: >-
+                      Address Memory recall's signed_in_username as “you.” Call recall for personal questions if identity is missing.
+                      Use shared facts from source_username. In recalled chats, “I” and “my” belong to the original speaker, and “you” to the original addressee.
+                      Translate family roles to the reader's perspective only when names establish the relationship.
+                      Verify prior assistant claims against the source. Answer only what was asked. Ask if the relationship is unclear.
+                {{- end }}
+            endpoints:
+              custom:
+                - name: LiteLLM
+                  apiKey: ${LITELLM_API_KEY}
+                  baseURL: ${LITELLM_URL}
+                  models:
+                    default: {{ .Values.librechat.chatModels | toJson }}
+                    fetch: false
+                  {{- with $tokenConfig }}
+                  tokenConfig: {{ . | toJson }}
+                  {{- end }}
+                  titleConvo: true
+                  titleModel: {{ .Values.librechat.titleModel | quote }}
+        mongodb:
+          enabled: true
+          fullnameOverride: librechat-mongodb
+          auth:
+            existingSecret: librechat-storage-credentials
+            usernames: [librechat]
+            databases: [LibreChat]
+          persistence:
+            enabled: true
+            storageClass: {{ .Values.storage.fast | quote }}
+        meilisearch:
+          persistence:
+            enabled: true
+            storageClass: {{ .Values.storage.fast | quote }}
+        redis:
+          enabled: false
+        librechat-rag-api:
+          enabled: true
+          enableServiceLinks: false
+          env:
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $dbCredentials }}
+                  key: hostname
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $dbCredentials }}
+                  key: username
+            - name: RAG_OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: librechat-provider-credentials
+                  key: LITELLM_API_KEY
+            - name: RAG_OPENAI_BASEURL
+              valueFrom:
+                secretKeyRef:
+                  name: librechat-provider-credentials
+                  key: LITELLM_URL
+          rag:
+            replicaCount: 1
+            configEnv:
+              EMBEDDINGS_MODEL: {{ .Values.librechat.embeddingModel | quote }}
+          postgresql:
+            enabled: false
+            auth:
+              database: {{ .Values.librechat.postgres.database | quote }}
+              existingSecret: {{ $dbCredentials }}
+              secretKeys:
+                userPasswordKey: password
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: librechat-chat
+spec:
+  parentRefs:
+    - name: gateway
+      namespace: system-envoy
+      sectionName: https
+  hostnames:
+    - {{ $host | quote }}
+  rules:
+    - backendRefs:
+        - name: librechat
+          port: 3080
+---
+apiVersion: gateway.networking.k8s.io/v1alpha2
+kind: TCPRoute
+metadata:
+  name: librechat-mongodb
+spec:
+  parentRefs:
+    - name: gateway
+      namespace: system-envoy
+      sectionName: librechat-mongodb
+  rules:
+    - backendRefs:
+        - name: librechat-mongodb
+          port: 27017

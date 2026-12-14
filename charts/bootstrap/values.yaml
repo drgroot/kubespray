@@ -1,0 +1,293 @@
+project: bootstrap
+
+versions:
+  nvidia: v26.7.3
+  envoy: 1.10.0
+  kubeVip: v1.3.2
+  crossplane: 2.5.0
+  crossplaneOpenTofu: v1.2.0
+  crossplaneOpenTofuBinary: v1.13.9
+  crossplaneAnsible: v0.8.0
+  cnpg: "0.30.0"
+  argoupdater: "0.18"
+  externalsecrets: 2.15.0
+  nfsprovisioner: 4.0.18
+  keda: 2.21.1
+  certmanager: v1.21.3
+  externaldns: 1.21.1
+  prometheus: 77.14.0
+  reloader: 2.2.21
+  # The existing OpenBao resources still use openbao.org/v1alpha1.
+  openbaoOperator: 0.6.3
+  openbao: "2.7.3"
+
+nvidia:
+  enabled: true
+  namespace: system-nvidia
+  driver:
+    # Disable if NVIDIA drivers are already installed on the hosts.
+    enabled: true
+    version: "580.196.07"
+    # Migrating an existing Operator installation to driver CRDs requires a
+    # maintenance window and Operator reinstall; changing values alone is not enough.
+    nvidiaDriverCRD:
+      enabled: true
+      # Keep selectors disjoint: never let two driver resources select one node.
+      configs:
+        modern:
+          nodeSelector:
+            kubernetes.io/hostname: kube0
+          repository: docker.io/yusufali
+          image: nvidia-driver-drm
+          imagePullPolicy: Always
+          imagePullSecrets:
+            - cluster-docker-secrets
+          manager:
+            env:
+              - name: ENABLE_GPU_POD_EVICTION
+                value: "true"
+              - name: ENABLE_AUTO_DRAIN
+                value: "false"
+          # Uses nvidia.driver.version when version is omitted.
+  timeSlicing:
+    # Set nvidia.enabled and this flag to true to share each GPU across pods.
+    # Shares do not provide GPU memory or fault isolation (unlike MIG).
+    enabled: true
+    # Number of advertised shares per physical GPU on all GPU nodes.
+    replicas: 2
+    # When true, pods must request nvidia.com/gpu.shared instead of nvidia.com/gpu.
+    renameByDefault: false
+    # Multiple shares do not guarantee proportionally more GPU time.
+    failRequestsGreaterThanOne: true
+
+envoy:
+  enabled: true
+
+kubeVip:
+  enabled: true
+  image: ghcr.io/kube-vip/kube-vip
+  # Empty selects each node's default-route interface.
+  interface: ""
+
+openbaoOperator:
+  enabled: true
+  namespace: system-openbao
+
+openbao:
+  enabled: true
+  name: openbao
+  namespace: system-vault
+  createNamespace: true
+  replicas: 1
+  oidcEgressCIDRs:
+    - 192.168.1.4/32
+  storage:
+    size: 1Gi
+    storageClassName: thorin-default
+  backup:
+    enabled: true
+    schedule: "0 3 * * *"
+    endpoint: https://s3.us-east-005.backblazeb2.com
+    region: us-east-005
+    bucket: thorin-openbao-backups
+    pathPrefix: clusters/system-vault/openbao
+    retention:
+      maxCount: 30
+      maxAge: 720h
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  admin:
+    serviceAccountName: openbao-admin
+    audience: openbao-admin
+  ansible:
+    revision: "a45afb19c1e20acd4a52230b9adfd47dcfb6fdac"
+
+crossplane:
+  enabled: true
+  # Docker config secret available in the system-crossplane namespace.
+  opentofuOciAuthSecretName: cluster-docker-secrets
+  opentofuMaxReconcileRate: 3
+
+domains:
+  internal: k8s.private
+  external: yusufali.ca
+
+otherdomains: []
+
+certmanager:
+  email: ali@yusuf.email
+
+storageClasses:
+  - name: nobackup
+    prefix: thorin-
+    hostname: 192.168.1.3
+    mountPath: /nobackup
+
+  - name: default
+    prefix: thorin-
+    hostname: 192.168.1.3
+    mountPath: /general
+    backup:
+      enabled: true
+      image: dockerhub.yusufali.ca/rclone/rclone:latest
+      schedule: "0 0 * * *"
+      secretStore:
+        name: vault
+        type: ClusterSecretStore
+      rclone:
+        remoteRef:
+          key: dynamic/s3-thorin-backups
+          property: rclone
+      ignoreFolders:
+        - kube-platform/minio/.minio.sys/tmp/.trash
+        - kube-platform/minio/thanos
+
+  - name: fast
+    prefix: thorin-
+    hostname: 192.168.1.3
+    mountPath: /ssd-raid0
+
+tenants:
+  - name: media
+    namespace: media
+    createNamespace: true
+    permissions:
+      - pvc
+    updater:
+      - name: radarr
+        image: linuxserver/radarr:latest
+        updateStrategy: digest
+        helmImageName: components.narrs.list.radarr.image.name
+        helmImageVersion: components.narrs.list.radarr.image.tag
+      - name: sonarr
+        image: linuxserver/sonarr:latest
+        updateStrategy: digest
+        helmImageName: components.narrs.list.sonarr.image.name
+        helmImageVersion: components.narrs.list.sonarr.image.tag
+      - name: plex
+        image: plexinc/pms-docker:latest
+        updateStrategy: digest
+        helmImageName: components.media.list.plex.image.name
+        helmImageVersion: components.media.list.plex.image.tag
+      - name: prowlarr
+        image: linuxserver/prowlarr:latest
+        updateStrategy: digest
+        helmImageName: components.narrs.list.prowlarr.image.name
+        helmImageVersion: components.narrs.list.prowlarr.image.tag
+    sources:
+      # Image Updater targets the first Helm source.
+      - name: base
+        url: https://github.com/drgroot/kubespray.git
+        path: "charts/template-multi"
+        valuesRepo: https://github.com/drgroot/kubespray.git
+        valuesFile: charts/media/values.yaml
+      - name: configs
+        url: https://github.com/drgroot/kubespray.git
+        path: "charts/media/chart"
+
+  - name: mordor
+    namespace: mordor
+    createNamespace: true
+    permissions:
+      - argo
+      - pvc
+    updater:
+      - name: mcp-gateway
+        image: docker.io/yusufali/mcp-gateway:latest
+        updateStrategy: digest
+        helmImageName: mcpGateway.image.name
+        helmImageVersion: mcpGateway.image.tag
+    sources:
+      - url: https://github.com/drgroot/kubespray.git
+        path: "charts/mordor"
+
+  - name: system-agents
+    namespace: system-agents
+    createNamespace: true
+    permissions:
+      - argo
+      - pvc
+    sources:
+      - url: https://github.com/drgroot/kubespray.git
+        path: charts/system-agents
+
+  - name: servc
+    namespace: servc
+    createNamespace: false
+    permissions:
+      - argo
+      - rbac
+      - pvc
+      - servc
+    ignoreDifferences:
+      - group: apps
+        kind: Deployment
+        jsonPointers:
+          - /spec/replicas
+    sources:
+      - name: infra
+        url: https://git.yusufali.ca/serv-c/servc-charts.git
+        path: "servc-helm-aks"
+        valuesRepo: https://git.yusufali.ca/serv-c/tenant-charts.git
+        valuesFile: "aks/onpremise.yaml"
+
+# Prometheus buffers recent data on a PVC; Thanos uploads blocks to MinIO.
+# Bucket and scoped credentials are provisioned by platform.crossplane.iac.s3-thanos.
+# One compactor owns this bucket; retain recent detail and longer-term trends.
+prometheus:
+  namespace: system-monitoring
+  thanos:
+    enabled: true
+    image:
+      repository: quay.io/thanos/thanos
+      tag: v0.42.5
+    prometheus:
+      retention: 24h
+      storage:
+        size: 20Gi
+        storageClassName: thorin-fast
+    s3:
+      secretStore:
+        name: vault
+        kind: ClusterSecretStore
+      remoteRef:
+        key: dynamic/s3-thanos
+      properties:
+        bucket: bucket
+        endpoint: blob-url
+        region: region
+        accessKey: accesskey
+        secretKey: secretkey
+    query:
+      replicas: 2
+      resources: {}
+      affinity: {}
+      tolerations: []
+    store:
+      replicas: 1
+      resources: {}
+      affinity: {}
+      tolerations: []
+      storage:
+        type: emptyDir
+        emptyDir: {}
+        size: 10Gi
+        storageClassName: thorin-fast
+    compactor:
+      resources: {}
+      affinity: {}
+      tolerations: []
+      storage:
+        type: pvc
+        emptyDir: {}
+        size: 20Gi
+        storageClassName: thorin-fast
+      retention:
+        raw: 30d
+        fiveMinutes: 60d
+        oneHour: 90d

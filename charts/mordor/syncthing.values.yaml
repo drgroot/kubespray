@@ -1,0 +1,78 @@
+image:
+  name: dockerhub.yusufali.ca/syncthing/syncthing
+  tag: latest@sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078
+
+imagePullSecrets:
+  - name: cluster-docker-secrets
+
+env:
+  
+probes:
+  livenessProbe:
+    httpGet:
+      path: /
+      port: 8384
+    initialDelaySeconds: 60
+    periodSeconds: 15
+    timeoutSeconds: 5
+    successThreshold: 1
+    failureThreshold: 5
+
+ports:
+  - name: web
+    containerPort: 8384
+  - name: tcptransfer
+    containerPort: 22000
+    protocol: TCP
+  - name: quic
+    containerPort: 22000
+    protocol: UDP
+  - name: broadcast
+    containerPort: 21027
+    protocol: UDP
+
+service:
+  ports:
+    - port: 8384
+      targetPort: web
+      protocol: TCP
+      name: web
+    - port: 22000
+      targetPort: tcptransfer
+      protocol: TCP
+      name: tcptransfer
+    - port: 22000
+      targetPort: quic
+      protocol: UDP
+      name: quic
+    - port: 21027
+      targetPort: broadcast
+      protocol: UDP
+      name: broadcast
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: 200m
+    memory: 512Mi
+
+volumeMounts:
+  - name: storage
+    mountPath: /var/syncthing
+
+pvc:
+  enabled: true
+  name: storage
+  storageClass: thorin-default
+
+route:
+  enabled: true
+  hosts:
+  - host: syncthing.yusufali.ca
+    paths:
+    - path: /
+      pathType: Prefix
+  bodyLimit: 512Mi
+  auth: true

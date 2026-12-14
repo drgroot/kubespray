@@ -1,0 +1,300 @@
+domains:
+  external: example.com
+
+project: tenant-system-agents
+
+storage:
+  fast: thorin-fast
+  nobackup: thorin-nobackup
+
+librechat:
+  chartVersion: "3.2.4"
+  postgres:
+    database: librechat-vectordb
+    secretName: librechat-cnpg-secrets
+  redis:
+    image: redis:8.12
+    size: 1Gi
+    memoryMi: 256
+  chatModels:
+    - gpt-6-luna
+  titleModel: codex-gpt-6-luna
+  tokenRates:
+    # Keep LibreChat's Luna rates when overriding its context window.
+    gpt-6-luna:
+      prompt: 0.1
+      completion: 0.5
+      cacheRead: 0.01
+      cacheWrite: 0.125
+      cacheWrite1h: 0.2
+  embeddingModel: qwen-embedding-4b
+
+cognee:
+  image: docker.io/cognee/cognee:1.6.12
+  ui:
+    image: docker.io/cognee/cognee-ui:1.6.12
+  dns:
+    image: registry.k8s.io/coredns/coredns:v1.15.0
+    clusterResolver: 169.254.25.10
+    publicResolvers:
+      - 1.1.1.1
+      - 8.8.8.8
+  mcpImage: docker.io/cognee/cognee-mcp:main-351fc32
+  rebuildSchedule: "0 */2 * * *"
+  chatModel: gpt-6-luna
+  additionalModels:
+    - openjev-4b
+  embeddingModel: qwen-embedding-4b
+  embeddingDimensions: 2560
+  storageSize: 10Gi
+
+  pipelines:
+    image: dockerhub.yusufali.ca/yusufali/cognee-pipelines:latest
+    filebrowse:
+      schedule: "30 */4 * * *"
+      source: srv
+      paths:
+        - dataset: servc
+          nodeset: finances
+          path: servc/contracts
+          apiToken:
+            path: vendor/selfhosted-app-tokens
+            property: filebrowser-api-key
+        - dataset: servc
+          path: servc/finance
+          nodeset: finances
+          apiToken:
+            path: vendor/selfhosted-app-tokens
+            property: filebrowser-api-key
+
+    sessionMemory:
+      enabled: true
+      schedule: "*/45 * * * *"
+
+    email:
+      enabled: true
+      schedule: "20 */6 * * *"
+      username: yusuf_a.ali@icloud.com
+
+    improve:
+      enabled: true
+      schedule: "15 */4 * * *"
+
+    affine:
+      image: ghcr.io/toeverything/affine:0.27.4
+      schedule: "*/30 * * * *"
+      workspaces:
+        - name: servc
+          workspaceid: 320c07fd-57ef-435d-80aa-f4ac8faaaa2d
+          dataset: servc
+          nodeset: miro
+          mcpToken:
+            path: vendor/affine-mcp
+            property: servc
+        - name: islam
+          workspaceid: 449bb1cc-1bad-48c6-98f4-6625681dbbef
+          dataset: islam
+          mcpToken:
+            path: vendor/affine-mcp
+            property: islam
+
+crossplane:
+  enabled: true
+  iac:
+    cognee-salihah:
+      enabled: true
+      type: user
+      provider: cognee
+      vars:
+        - key: email
+          value: salihahfaroze@gmail.com
+        - key: public_url
+          value: 'https://cognee.{{ .Values.domains.external }}'
+        - key: output
+          value: onprem/dynamic/cognee-salihah
+
+    cognee-salihah-dataset-c27b7d15:
+      enabled: true
+      type: datasetgrant
+      provider: cognee
+      vars:
+        - key: input
+          value: onprem/vendor/cognee
+        - key: target
+          value: onprem/dynamic/cognee-salihah
+        - key: dataset_id
+          value: c27b7d15-51bc-5871-ac58-1dd09466265b
+        - key: permission
+          value: '["read","write"]'
+
+    cognee-tenant-mmm:
+      enabled: true
+      type: user
+      provider: cognee
+      vars:
+        - key: email
+          value: mmm@servc.io
+        - key: public_url
+          value: 'https://cognee.{{ .Values.domains.external }}'
+        - key: output
+          value: onprem/dynamic/cognee-tenant-mmm
+
+    cognee-dataset-tenant-mmm:
+      enabled: true
+      type: dataset
+      provider: cognee
+      name: tenant-mmm
+      vars:
+        - key: input
+          value: onprem/vendor/cognee
+        - key: output
+          value: onprem/dynamic/cognee-dataset-tenant-mmm
+
+    cognee-dataset-tenant-mmm-grant:
+      enabled: true
+      type: datasetgrant
+      provider: cognee
+      vars:
+        - key: input
+          value: onprem/vendor/cognee
+        - key: target
+          value: onprem/dynamic/cognee-tenant-mmm
+        - key: dataset_path
+          value: onprem/dynamic/cognee-dataset-tenant-mmm
+        - key: permission
+          value: '["read","write","delete"]'
+
+    librechat-models:
+      enabled: true
+      type: model
+      provider: litellm
+      name: librechat-models
+      vars:
+        - key: input
+          value: onprem/dynamic/litellm
+        - key: model
+          value: '{{ concat .Values.librechat.chatModels (list .Values.librechat.titleModel .Values.librechat.embeddingModel) | uniq | join "," }}'
+        - key: enable_expire
+          value: "48"
+        - key: output
+          value: onprem/dynamic/librechat-litellm
+
+    cognee-models:
+      enabled: true
+      type: model
+      provider: litellm
+      name: cognee-models
+      vars:
+        - key: input
+          value: onprem/dynamic/litellm
+        - key: model
+          value: '{{ concat (list .Values.cognee.chatModel .Values.cognee.embeddingModel) (.Values.cognee.additionalModels | default (list)) | join "," }}'
+        - key: enable_expire
+          value: "48"
+        - key: output
+          value: onprem/dynamic/cognee-litellm
+
+    cognee-s3:
+      enabled: true
+      type: s3
+      provider: minio
+      name: cognee
+      vars:
+        - key: input
+          value: onprem/dynamic/minio-root
+        - key: output
+          value: onprem/dynamic/s3-cognee
+
+    postgres-cnpg-cognee:
+      enabled: true
+      type: postgres
+      provider: db
+      name: cognee
+      vars:
+        - &cnpgAdminInput
+          key: input
+          value: onprem/dynamic/postgres-cnpg
+        - &cnpgAppPasswords
+          key: credentialpath
+          value: onprem/dynamic/postgres-cnpg-app-creds
+        - key: passwordkey
+          value: cognee
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-cognee
+        - key: enable_pgvector
+          value: "true"
+
+    postgres-cnpg-librechat:
+      enabled: true
+      type: postgres
+      provider: db
+      name: librechat
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: librechat
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-librechat
+        - key: database_name
+          value: librechat-vectordb
+        - key: enable_pgvector
+          value: "true"
+
+    postgres-cnpg-litellm:
+      enabled: true
+      type: postgres
+      provider: db
+      name: litellm
+      vars:
+        - *cnpgAdminInput
+        - *cnpgAppPasswords
+        - key: passwordkey
+          value: litellm
+        - key: output
+          value: onprem/dynamic/postgres-cnpg-app-litellm
+
+litellm:
+  image: ghcr.io/berriai/litellm:v1.113.4
+
+  chatgpt:
+    authPersistence:
+      enabled: true
+    maxInputTokens:
+      gpt-6-luna: 262144
+    models:
+      - gpt-6.2-sol
+      - gpt-6.1-terra
+      - gpt-6-luna
+    imageModels:
+      - gpt-image-2.6-flare
+
+  omlx:
+    apiBase: http://192.168.1.50:8000/v1
+    models:
+      - name: qwen3.8-27b
+        upstream: Qwen3.8-27B
+        mode: chat
+        maxInputTokens: 262144
+        maxOutputTokens: 32768
+      - name: inkling-2
+        upstream: Inkling-2-Mini-4bit
+        mode: chat
+        maxInputTokens: 262144
+        maxOutputTokens: 32768
+      - name: gpt-6-luna
+        upstream: Inkling-2-Mini-4bit
+        mode: responses
+        maxInputTokens: 262144
+        maxOutputTokens: 32768
+      - name: openjev-4b
+        upstream: APUS-OpenJev-v1-4B-MLX-8bit
+        provider: hosted_vllm
+        mode: decisions
+        maxInputTokens: 262144
+      - name: qwen-embedding-4b
+        upstream: Qwen3-Embedding-4B
+        mode: embedding
+        maxInputTokens: 40960
+        allowedOpenAIParams:
+          - dimensions

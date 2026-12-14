@@ -1,0 +1,2 @@
+-r dnsmasq-requirements.txt
+asusrouter==1.21.3
