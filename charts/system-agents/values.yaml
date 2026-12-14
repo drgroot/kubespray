@@ -269,8 +269,14 @@ litellm:
     imageModels:
       - gpt-image-2.6-flare
 
-  omlx:
-    apiBase: http://192.168.1.50:8000/v1
+  selfHosted:
+    backends:
+      mlxServe:
+        apiBase: http://192.168.1.50:8001/v1
+        apiKeyEnv: MLX_SERVE_API_KEY
+      omlx:
+        apiBase: http://192.168.1.50:8000/v1
+        apiKeyEnv: OMLX_API_KEY
     models:
       - name: qwen3.8-27b
         upstream: Qwen3.8-27B
@@ -288,6 +294,7 @@ litellm:
         maxInputTokens: 262144
         maxOutputTokens: 32768
       - name: openjev-4b
+        backend: omlx
         upstream: APUS-OpenJev-v1-4B-MLX-8bit
         provider: hosted_vllm
         mode: decisions

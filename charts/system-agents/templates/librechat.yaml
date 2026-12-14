@@ -9,7 +9,7 @@
     {{- $_ := set $inputLimits (printf "codex-%s" $model) $limit -}}
   {{- end -}}
 {{- end -}}
-{{- range $model := .Values.litellm.omlx.models -}}
+{{- range $model := .Values.litellm.selfHosted.models -}}
   {{- if $model.maxInputTokens -}}
     {{- $_ := set $inputLimits $model.name $model.maxInputTokens -}}
   {{- end -}}
