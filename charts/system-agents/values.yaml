@@ -315,3 +315,9 @@ litellm:
       - name: flux-int4
         upstream: flux2-klein-9b-4bit
         mode: image_generation
+      - name: ltx-6bit
+        upstream: LTX-2.5-MLX-Serve-6bit
+        mode: video_generation
+      - name: ltx-4bit
+        upstream: LTX-2.5-MLX-Serve-4bit
+        mode: video_generation
