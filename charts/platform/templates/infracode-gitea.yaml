@@ -184,11 +184,11 @@ spec:
           enabled: false
         resources:
           requests:
-            cpu: 500m
-            memory: 1Gi
+            cpu: 50m
+            memory: 512Mi
           limits:
-            cpu: 1500m
-            memory: 2Gi
+            cpu: 150m
+            memory: 512Mi
 
         deployment:
           env: []
