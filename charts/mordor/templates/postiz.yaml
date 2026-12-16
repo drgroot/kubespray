@@ -51,6 +51,7 @@ spec:
         DATABASE_URL: {{ "{{ .database }}" | quote }}
         JWT_SECRET: {{ "{{ .jwt }}" | quote }}
         REDIS_URL: {{ "{{ .redis }}/2" | quote }}
+        POSTIZ_OAUTH_CLIENT_SECRET: {{ "{{ .oidcSecret }}" | quote }}
   data:
     - secretKey: database
       remoteRef:
@@ -64,6 +65,10 @@ spec:
       remoteRef:
         key: dynamic/redis
         property: url
+    - secretKey: oidcSecret
+      remoteRef:
+        key: dynamic/authelia-client-creds
+        property: client-secret-postiz
 ---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
