@@ -71,7 +71,17 @@ initContainers:
         value: "1"
     startupProbe:
       exec:
-        command: [temporal, operator, namespace, describe, --namespace, default]
+        command:
+          - /bin/sh
+          - -ec
+          - |
+            temporal operator namespace describe --namespace default >/dev/null
+            # SQL visibility has three Text slots; auto-setup creates two
+            # defaults, while Postiz needs two of its own.
+            attributes="$(temporal operator search-attribute list --namespace default)"
+            if ! printf '%s\n' "$attributes" | grep -q 'organizationId' && printf '%s\n' "$attributes" | grep -q 'CustomStringField'; then
+              temporal operator search-attribute remove --namespace default --name CustomStringField --yes
+            fi
       periodSeconds: 5
       timeoutSeconds: 4
       failureThreshold: 60
