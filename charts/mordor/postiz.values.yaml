@@ -121,5 +121,5 @@ pvc:
 
 route:
   enabled: true
-  auth: true
+  auth: false
   bodyLimit: 512Mi
