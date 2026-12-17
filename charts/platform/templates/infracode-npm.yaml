@@ -159,11 +159,13 @@ spec:
               path: /-/ping
               port: 4873
             initialDelaySeconds: 5
+            timeoutSeconds: 5
           readinessProbe:
             httpGet:
               path: /-/ping
               port: http
             initialDelaySeconds: 5
+            timeoutSeconds: 5
           volumeMounts:
             - name: htppasswd
               mountPath: /htpasswd

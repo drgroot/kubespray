@@ -1562,10 +1562,10 @@ npm:
 
   resources:
     requests:
-      cpu: 150m
+      cpu: 500m
       memory: 400Mi
     limits:
-      cpu: 300m
+      cpu: 2000m
       memory: 512Mi
 
 registry:
