@@ -1561,8 +1561,12 @@ npm:
     tag: 6.1.6
 
   resources:
-    cpu: 1500m
-    memory: 800Mi
+    requests:
+      cpu: 150m
+      memory: 400Mi
+    limits:
+      cpu: 300m
+      memory: 512Mi
 
 registry:
   image:
