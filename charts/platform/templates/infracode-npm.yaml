@@ -153,12 +153,7 @@ spec:
             - containerPort: 4873
               name: http
           resources:
-            {{- with.Values.npm.resources }}
-            requests:
-              {{- toYaml . | nindent 14 }}
-            limits:
-              {{- toYaml . | nindent 14 }}
-            {{- end }}
+            {{- toYaml .Values.npm.resources | nindent 12 }}
           livenessProbe:
             httpGet:
               path: /-/ping
