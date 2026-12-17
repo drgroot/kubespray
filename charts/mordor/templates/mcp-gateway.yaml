@@ -37,6 +37,10 @@ spec:
       remoteRef:
         key: dynamic/mcp-gateway-image
         property: api-key
+    - secretKey: mlx-serve-api-key
+      remoteRef:
+        key: vendor/llm
+        property: mlx-serve-api-key
 ---
 apiVersion: apps/v1
 kind: Deployment

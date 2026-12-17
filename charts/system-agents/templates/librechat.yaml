@@ -198,7 +198,7 @@ spec:
               homeserver:
                 type: streamable-http
                 url: "http://mcp-gateway.mordor.svc.cluster.local:8080/mcp"
-                timeout: 330000
+                timeout: 3630000
                 requiresOAuth: false
                 headers:
                   X-LibreChat-User-Email: '{{ `{{LIBRECHAT_USER_EMAIL}}` }}'
