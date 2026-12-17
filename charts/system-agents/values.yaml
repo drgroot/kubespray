@@ -20,6 +20,7 @@ librechat:
     - gpt-image-2.6-flare
     - flux-int4
     - flux-fp8
+    - moss-turbo-8bit
   chatModels:
     - gpt-6-luna
     - codex-gpt-6-luna
@@ -315,6 +316,9 @@ litellm:
         mode: image_generation
       - name: flux-int4
         upstream: flux2-klein-9b-4bit
+        mode: image_generation
+      - name: moss-turbo-8bit
+        upstream: moss-turbo-8bit
         mode: image_generation
       - name: ltx-6bit
         upstream: LTX-2.5-MLX-Serve-6bit

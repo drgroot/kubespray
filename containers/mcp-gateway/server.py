@@ -32,6 +32,7 @@ timeout = timedelta(seconds=50)
 diffusion_models = {
     "flux-int4": "flux2-klein-9b-4bit",
     "flux-fp8": "flux2-klein-9b-8bit",
+    "moss-turbo-8bit": "moss-turbo-8bit",
 }
 max_image_bytes = 10 * 1024 * 1024
 duration_pattern = re.compile(
@@ -128,11 +129,19 @@ class ImageGeneration(BaseModel, extra="forbid"):
         description="Describe the image to generate."
     )
     title: str = Field(default="", description="Optional image title. Ignored during generation.")
-    model: Literal["gpt", "flux-int4", "flux-fp8"] | None = Field(
+    model: Literal["gpt", "flux-int4", "flux-fp8", "moss-turbo-8bit"] | None = Field(
         default=None,
         description=(
-            "Defaults to GPT via LiteLLM, or flux-int4 when using steps, seed or LoRAs. "
-            "Choose flux-int4 for 4-bit or flux-fp8 for 8-bit FLUX.2 Klein 9B."
+            "Defaults to GPT via LiteLLM, or flux-int4 when using references, steps, seed or LoRAs. "
+            "Choose moss-turbo-8bit for MOSS text-to-image, or flux-int4 or flux-fp8 for FLUX.2 Klein 9B."
+        ),
+    )
+    reference_images: list[Annotated[int, Field(strict=True, ge=1)] | str] | None = Field(
+        default=None, min_length=1, max_length=4,
+        description=(
+            "For FLUX edits, select 1–4 images in order. In LibreChat use 1-based image numbers "
+            "from the current user message, e.g. [2, 1] edits image 2 using image 1 as reference. "
+            "Direct clients may supply Base64 PNG, JPEG or WebP strings. Omit for text-only generation."
         ),
     )
     size: str | None = Field(
@@ -173,7 +182,7 @@ workloads_tool = types.Tool(
 
 image_tool = types.Tool(
     name="generate_image",
-    description="Generate a new image from a text prompt and display it in the chat.",
+    description="Generate an image with GPT, MOSS or FLUX, or edit attached images with FLUX. Edits regenerate pixels and may change details.",
     inputSchema=ImageGeneration.model_json_schema(),
     annotations=types.ToolAnnotations(
         readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True
@@ -311,6 +320,37 @@ async def discover_loras(name: str, arguments: dict | None) -> types.CallToolRes
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)])
 
 
+def image_mime_type(image: bytes) -> str | None:
+    if image.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if image.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if image.startswith(b"RIFF") and image[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def reference_base64(value: int | str) -> str:
+    if isinstance(value, int):
+        raise ValueError("Image number unavailable. Attach the image to this LibreChat message.")
+    data = value.strip()
+    if data.startswith("data:"):
+        header, _, data = data.partition(",")
+        if header not in {"data:image/png;base64", "data:image/jpeg;base64", "data:image/webp;base64"}:
+            raise ValueError("Use a Base64 PNG, JPEG or WebP data URL.")
+    if len(data) > 4 * ((max_image_bytes + 2) // 3):
+        raise ValueError("Reference image exceeds 10 MiB.")
+    try:
+        image = base64.b64decode(data, validate=True)
+    except ValueError:
+        raise ValueError("Invalid Base64 reference image.") from None
+    if len(image) > max_image_bytes:
+        raise ValueError("Reference image exceeds 10 MiB.")
+    if not image_mime_type(image):
+        raise ValueError("Use PNG, JPEG or WebP reference images.")
+    return data
+
+
 async def generate_image(arguments: dict | None) -> types.CallToolResult:
     try:
         args = ImageGeneration.model_validate(arguments or {})
@@ -323,9 +363,17 @@ async def generate_image(arguments: dict | None) -> types.CallToolResult:
     payload = {"prompt": args.prompt}
     diffusion_options = options.keys() - {"size"}
     model = args.model or ("flux-int4" if diffusion_options else "gpt")
+    if args.reference_images and model in {"gpt", "moss-turbo-8bit"}:
+        return tool_error("Reference images require flux-int4 or flux-fp8.")
     if model == "gpt" and diffusion_options:
         return tool_error("Steps, seed and LoRAs require a diffusion model.")
     if model in diffusion_models and options:
+        if args.reference_images:
+            try:
+                primary, *references = [reference_base64(value) for value in options.pop("reference_images")]
+            except ValueError as error:
+                return tool_error(str(error))
+            options.update(mode="edit", image=primary, ref_images=references)
         if args.lora_scales and len(args.lora_scales) != len(args.lora_paths or []):
             return tool_error("Provide matching lora_paths and lora_scales lists.")
         if args.lora_paths:
@@ -389,13 +437,8 @@ async def generate_image(arguments: dict | None) -> types.CallToolResult:
 
     if len(image) > max_image_bytes:
         return tool_error("The generated image exceeds 10 MiB.")
-    if image.startswith(b"\x89PNG\r\n\x1a\n"):
-        mime_type = "image/png"
-    elif image.startswith(b"\xff\xd8\xff"):
-        mime_type = "image/jpeg"
-    elif image.startswith(b"RIFF") and image[8:12] == b"WEBP":
-        mime_type = "image/webp"
-    else:
+    mime_type = image_mime_type(image)
+    if not mime_type:
         return tool_error(f"{provider} returned an unsupported image format.")
 
     return types.CallToolResult(content=[

@@ -105,6 +105,28 @@ spec:
                     key: redis-password
               - name: REDIS_URI
                 value: redis://default:$(REDIS_PASSWORD)@librechat-redis:6379/0
+        # Native sidecar uses LibreChat's MongoDB driver and read-only image volume.
+        initContainers:
+          mcp-attachments:
+            restartPolicy: Always
+            image: registry.librechat.ai/librechat-ai/librechat:v0.8.9
+            workingDir: /app/api
+            command:
+              - node
+              - -e
+              - |
+{{ .Files.Get "files/librechat-mcp.cjs" | indent 16 }}
+                main();
+            env:
+              - name: MONGODB_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-storage-credentials
+                    key: mongodb-passwords
+            volumeMounts:
+              - name: image-volume
+                mountPath: /images
+                readOnly: true
         enableServiceLinks: false
         serviceAccount:
           automount: false
@@ -174,7 +196,7 @@ spec:
             mcpSettings:
               allowedAddresses:
                 - "cognee-mcp.{{ .Release.Namespace }}.svc.cluster.local:8000"
-                - "mcp-gateway.mordor.svc.cluster.local:8080"
+                - "127.0.0.1:8081"
                 - {{ printf "%s:443" $sureHost | quote }}
                 - "arr-mcp.media.svc.cluster.local:6060"
                 - {{ printf "%s:443" $coderHost | quote }}
@@ -197,11 +219,14 @@ spec:
                   Authorization: "Bearer ${ARR_MCP_TOKEN}"
               homeserver:
                 type: streamable-http
-                url: "http://mcp-gateway.mordor.svc.cluster.local:8080/mcp"
+                url: "http://127.0.0.1:8081/mcp"
                 timeout: 3630000
                 requiresOAuth: false
                 headers:
                   X-LibreChat-User-Email: '{{ `{{LIBRECHAT_USER_EMAIL}}` }}'
+                  X-LibreChat-User-Id: '{{ `{{LIBRECHAT_USER_ID}}` }}'
+                  X-LibreChat-Conversation-Id: '{{ `{{LIBRECHAT_BODY_CONVERSATIONID}}` }}'
+                  X-LibreChat-Parent-Message-Id: '{{ `{{LIBRECHAT_BODY_PARENTMESSAGEID}}` }}'
               servc:
                 title: ServC
                 type: streamable-http
