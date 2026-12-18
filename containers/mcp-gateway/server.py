@@ -32,7 +32,6 @@ timeout = timedelta(seconds=50)
 diffusion_models = {
     "flux-int4": "flux2-klein-9b-4bit",
     "flux-fp8": "flux2-klein-9b-8bit",
-    "moss-turbo-8bit": "moss-turbo-8bit",
 }
 max_image_bytes = 10 * 1024 * 1024
 duration_pattern = re.compile(
@@ -129,11 +128,11 @@ class ImageGeneration(BaseModel, extra="forbid"):
         description="Describe the image to generate."
     )
     title: str = Field(default="", description="Optional image title. Ignored during generation.")
-    model: Literal["gpt", "flux-int4", "flux-fp8", "moss-turbo-8bit"] | None = Field(
+    model: Literal["gpt", "flux-int4", "flux-fp8"] | None = Field(
         default=None,
         description=(
             "Defaults to GPT via LiteLLM, or flux-int4 when using references, steps, seed or LoRAs. "
-            "Choose moss-turbo-8bit for MOSS text-to-image, or flux-int4 or flux-fp8 for FLUX.2 Klein 9B."
+            "Choose flux-int4 or flux-fp8 for FLUX.2 Klein 9B."
         ),
     )
     reference_images: list[Annotated[int, Field(strict=True, ge=1)] | str] | None = Field(
@@ -363,7 +362,7 @@ async def generate_image(arguments: dict | None) -> types.CallToolResult:
     payload = {"prompt": args.prompt}
     diffusion_options = options.keys() - {"size"}
     model = args.model or ("flux-int4" if diffusion_options else "gpt")
-    if args.reference_images and model in {"gpt", "moss-turbo-8bit"}:
+    if args.reference_images and model in {"gpt"}:
         return tool_error("Reference images require flux-int4 or flux-fp8.")
     if model == "gpt" and diffusion_options:
         return tool_error("Steps, seed and LoRAs require a diffusion model.")

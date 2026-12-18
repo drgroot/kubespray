@@ -42,7 +42,7 @@ crossplane:
         - key: input
           value: onprem/dynamic/litellm
         - key: model
-          value: '{{ .Values.mcpGateway.env.LITELLM_IMAGE_MODEL }},flux-int4,flux-fp8,moss-turbo-8bit'
+          value: '{{ .Values.mcpGateway.env.LITELLM_IMAGE_MODEL }},flux-int4,flux-fp8'
         - key: enable_expire
           value: "48"
         - key: output
