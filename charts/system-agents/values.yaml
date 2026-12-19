@@ -35,9 +35,9 @@ librechat:
   embeddingModel: qwen-embedding-4b
 
 cognee:
-  image: docker.io/cognee/cognee:1.6.14
+  image: docker.io/cognee/cognee:1.6.17
   ui:
-    image: docker.io/cognee/cognee-ui:1.6.14
+    image: docker.io/cognee/cognee-ui:1.6.17
   dns:
     image: registry.k8s.io/coredns/coredns:v1.15.0
     clusterResolver: 169.254.25.10
