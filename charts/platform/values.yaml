@@ -1543,8 +1543,12 @@ minio:
     size: 20Gi
 
   resources:
-    cpu: 250m
-    memory: 512Mi
+    requests:
+      cpu: 150m
+      memory: 1.3Gi
+    limits:
+      cpu: 500m
+      memory: 3.5Gi
 
 bandersnatch:
   image:
