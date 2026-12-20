@@ -76,16 +76,13 @@ spec:
                   secretKeyRef:
                     name: librechat-provider-credentials
                     key: KEENABLE_API_KEY
-              - name: CODER_MCP_CLIENT_ID
+              - name: CODER_MCP_API_KEY
                 valueFrom:
                   secretKeyRef:
-                    name: librechat-provider-credentials
-                    key: CODER_MCP_CLIENT_ID
-              - name: CODER_MCP_CLIENT_SECRET
-                valueFrom:
-                  secretKeyRef:
-                    name: librechat-provider-credentials
-                    key: CODER_MCP_CLIENT_SECRET
+                    name: librechat-coder-mcp-credentials
+                    key: CODER_MCP_API_KEY
+                    # Allow LibreChat to start while Crossplane provisions the Coder account.
+                    optional: true
               - name: ARR_MCP_TOKEN
                 valueFrom:
                   secretKeyRef:
@@ -135,7 +132,7 @@ spec:
         ingress:
           enabled: false
         deploymentAnnotations:
-          secret.reloader.stakater.com/reload: "librechat-provider-credentials,librechat-arr-mcp-credentials"
+          secret.reloader.stakater.com/reload: "librechat-provider-credentials,librechat-arr-mcp-credentials,librechat-coder-mcp-credentials"
         livenessProbe:
           httpGet:
             path: /livez
@@ -255,13 +252,9 @@ spec:
               coder:
                 type: streamable-http
                 url: {{ printf "https://%s/api/experimental/mcp/http" $coderHost | quote }}
-                requiresOAuth: true
-                oauth:
-                  authorization_url: {{ printf "https://%s/oauth2/authorize" $coderHost | quote }}
-                  token_url: {{ printf "https://%s/oauth2/tokens" $coderHost | quote }}
-                  client_id: "${CODER_MCP_CLIENT_ID}"
-                  client_secret: "${CODER_MCP_CLIENT_SECRET}"
-                  redirect_uri: {{ printf "%s/api/mcp/coder/oauth/callback" $url | quote }}
+                requiresOAuth: false
+                headers:
+                  Coder-Session-Token: "${CODER_MCP_API_KEY}"
             modelSpecs:
               addedEndpoints: [agents]
               list:

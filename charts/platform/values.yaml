@@ -844,6 +844,19 @@ crossplane:
         - key: output
           value: onprem/dynamic/postgres-cnpg-app-grafana
 
+    coder-chintan:
+      enabled: true
+      type: user
+      provider: coder
+      name: chintan
+      vars:
+        - key: input
+          value: onprem/vender/coder
+        - key: output
+          value: onprem/dynamic/coder-chintan
+        - key: push_gitea
+          value: onprem/dynamic/gitea-chintan
+
     gitea-keda-token:
       enabled: true
       type: token
