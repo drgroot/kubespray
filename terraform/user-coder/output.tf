@@ -1,5 +1,5 @@
 variable "output" {
-  description = "OpenBao KV path for the Coder service account username, SSH public key and API key."
+  description = "OpenBao KV path for the Coder username, SSH public key and API key."
   type        = string
 }
 
