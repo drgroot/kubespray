@@ -29,9 +29,12 @@ from kubernetes_tools import call_kubernetes_tool, kubernetes_tools
 logger = logging.getLogger(__name__)
 secrets = Path(os.environ.get("MCP_SECRET_DIR", "/var/run/mcp-secrets"))
 timeout = timedelta(seconds=50)
-diffusion_models = {
-    "flux-int4": "flux2-klein-9b-4bit",
-    "flux-fp8": "flux2-klein-9b-8bit",
+default_flux_model = "flux2-klein-9b-4bit"
+lora_folders = {
+    "flux2-klein-9b-4bit": "flux",
+    "flux2-klein-9b-8bit": "flux",
+    "ltx2.5-4b": "ltx",
+    "ltx2.5-6b": "ltx",
 }
 max_image_bytes = 10 * 1024 * 1024
 duration_pattern = re.compile(
@@ -115,7 +118,7 @@ DiscoveryName = Annotated[str, StringConstraints(
 
 class LoRAList(BaseModel, extra="forbid"):
     model: DiscoveryName = Field(
-        description="Diffusion model folder shortname, e.g. flux for flux-int4 and flux-fp8."
+        description="LoRA folder (flux, krea, or ltx) or a FLUX.2 Klein 9B or LTX 2.5 model ID."
     )
 
 
@@ -128,11 +131,10 @@ class ImageGeneration(BaseModel, extra="forbid"):
         description="Describe the image to generate."
     )
     title: str = Field(default="", description="Optional image title. Ignored during generation.")
-    model: Literal["gpt", "flux-int4", "flux-fp8"] | None = Field(
+    model: Literal["gpt", "flux2-klein-9b-4bit", "flux2-klein-9b-8bit"] | None = Field(
         default=None,
         description=(
-            "Defaults to GPT via LiteLLM, or flux-int4 when using references, steps, seed or LoRAs. "
-            "Choose flux-int4 or flux-fp8 for FLUX.2 Klein 9B."
+            f"Defaults to GPT via LiteLLM, or {default_flux_model} when using references, steps, seed or LoRAs."
         ),
     )
     reference_images: list[Annotated[int, Field(strict=True, ge=1)] | str] | None = Field(
@@ -181,7 +183,7 @@ workloads_tool = types.Tool(
 
 image_tool = types.Tool(
     name="generate_image",
-    description="Generate an image with GPT, MOSS or FLUX, or edit attached images with FLUX. Edits regenerate pixels and may change details.",
+    description="Generate an image with GPT or FLUX.2 Klein 9B, or edit attached images with FLUX. Edits regenerate pixels and may change details.",
     inputSchema=ImageGeneration.model_json_schema(),
     annotations=types.ToolAnnotations(
         readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True
@@ -194,7 +196,7 @@ image_tools = [
     image_tool,
     types.Tool(
         name="list_loras",
-        description="List available LoRA names for a diffusion model. Use these names in generate_image.lora_paths.",
+        description="List available LoRAs for a model. Use names from the flux folder in generate_image.lora_paths.",
         inputSchema=LoRAList.model_json_schema(),
         annotations=read_only_annotations,
     ),
@@ -292,7 +294,9 @@ async def discover_loras(name: str, arguments: dict | None) -> types.CallToolRes
     try:
         url = httpx.URL(base_url).join("/loras")
         async with httpx.AsyncClient(trust_env=False, timeout=30) as client:
-            response = await client.get(url, params=query.model_dump())
+            params = query.model_dump()
+            params["model"] = lora_folders.get(query.model, query.model)
+            response = await client.get(url, params=params)
         response.raise_for_status()
     except httpx.HTTPStatusError as error:
         status = error.response.status_code
@@ -361,12 +365,12 @@ async def generate_image(arguments: dict | None) -> types.CallToolResult:
     options = args.model_dump(exclude={"model", "title", "prompt"}, exclude_none=True)
     payload = {"prompt": args.prompt}
     diffusion_options = options.keys() - {"size"}
-    model = args.model or ("flux-int4" if diffusion_options else "gpt")
-    if args.reference_images and model in {"gpt"}:
-        return tool_error("Reference images require flux-int4 or flux-fp8.")
+    model = args.model or (default_flux_model if diffusion_options else "gpt")
+    if args.reference_images and model == "gpt":
+        return tool_error("Reference images require a FLUX.2 Klein 9B model.")
     if model == "gpt" and diffusion_options:
         return tool_error("Steps, seed and LoRAs require a diffusion model.")
-    if model in diffusion_models and options:
+    if model in lora_folders and options:
         if args.reference_images:
             try:
                 primary, *references = [reference_base64(value) for value in options.pop("reference_images")]
@@ -376,8 +380,7 @@ async def generate_image(arguments: dict | None) -> types.CallToolResult:
         if args.lora_scales and len(args.lora_scales) != len(args.lora_paths or []):
             return tool_error("Provide matching lora_paths and lora_scales lists.")
         if args.lora_paths:
-            model_lora_path = model.split("-")[0]
-            directory = Path("/Users/yusuf/models/loras") / model_lora_path
+            directory = Path("/Users/yusuf/models/loras") / lora_folders[model]
             names = [os.path.splitext(os.path.basename(path))[0] for path in args.lora_paths]
             if any(not name.strip(" .") or "\x00" in name for name in names):
                 return tool_error("Provide a LoRA name for each entry in lora_paths.")
@@ -388,7 +391,7 @@ async def generate_image(arguments: dict | None) -> types.CallToolResult:
         base_url = os.environ.get("MLX_IMAGE_URL", "")
         credential = "mlx-serve-api-key"
         image_timeout = 3600
-        payload.update(options, model=diffusion_models[model], response_format="b64_json")
+        payload.update(options, model=model, response_format="b64_json")
     else:
         provider = "LiteLLM"
         base_url = os.environ.get("LITELLM_IMAGE_URL", "")
