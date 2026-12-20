@@ -2,7 +2,7 @@ fullnameOverride: postiz
 
 image:
   name: ghcr.io/gitroomhq/postiz-app
-  tag: v2.26.4
+  tag: v2.30.0
 
 strategy:
   type: Recreate
