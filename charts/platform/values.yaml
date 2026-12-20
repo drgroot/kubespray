@@ -851,7 +851,7 @@ crossplane:
       name: chintan
       vars:
         - key: input
-          value: onprem/vender/coder
+          value: onprem/vendor/coder
         - key: output
           value: onprem/dynamic/coder-chintan
         - key: push_gitea
