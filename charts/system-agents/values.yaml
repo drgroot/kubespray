@@ -18,8 +18,8 @@ librechat:
     memoryMi: 256
   imageModels:
     - gpt-image-2.6-flare
-    - flux-int4
-    - flux-fp8
+    - flux2-klein-9b-4bit
+    - flux2-klein-9b-8bit
   chatModels:
     - gpt-6-luna
     - codex-gpt-6-luna
@@ -310,15 +310,18 @@ litellm:
         maxInputTokens: 40960
         allowedOpenAIParams:
           - dimensions
-      - name: flux-fp8
+      - name: flux2-klein-9b-8bit
         upstream: flux2-klein-9b-8bit
         mode: image_generation
-      - name: flux-int4
+      - name: flux2-klein-9b-4bit
         upstream: flux2-klein-9b-4bit
         mode: image_generation
-      - name: ltx-6bit
-        upstream: LTX-2.5-MLX-Serve-6bit
+      - name: krea-turbo
+        upstream: krea-turbo
+        mode: image_generation
+      - name: ltx2.5-6b
+        upstream: ltx2.5-6b
         mode: video_generation
-      - name: ltx-4bit
-        upstream: LTX-2.5-MLX-Serve-4bit
+      - name: ltx2.5-4b
+        upstream: ltx2.5-4b
         mode: video_generation
