@@ -169,6 +169,32 @@ crossplane:
         - key: permission
           value: '["read","write","delete"]'
 
+    coder-litellm:
+      enabled: true
+      type: model
+      provider: litellm
+      name: coder-agents
+      vars:
+        - key: input
+          value: onprem/dynamic/litellm
+        - key: model
+          value: &coderModel gpt-6-luna
+        - key: enable_expire
+          value: "72"
+        - key: output
+          value: &coderLiteLLM onprem/dynamic/coder-litellm
+
+    coder-model:
+      enabled: true
+      type: model
+      provider: coder
+      name: *coderModel
+      vars:
+        - key: input
+          value: onprem/vendor/coder
+        - key: litellm_input
+          value: *coderLiteLLM
+
     librechat-models:
       enabled: true
       type: model
