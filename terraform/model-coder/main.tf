@@ -26,7 +26,7 @@ resource "coderd_ai_provider" "litellm" {
 resource "coderd_agents_model" "model" {
   depends_on = [restful_resource.template_agents]
 
-  organization_id = data.coderd_template.agent.organization_id
+  organization_id = local.agent_template.organization_id
   ai_provider_id  = coderd_ai_provider.litellm.id
   model           = var.name
   enabled         = true
