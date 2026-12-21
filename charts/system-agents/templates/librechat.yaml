@@ -88,6 +88,21 @@ spec:
                   secretKeyRef:
                     name: librechat-arr-mcp-credentials
                     key: ARR_MCP_TOKEN
+              - name: SERVC_MCP_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-servc-mcp-credentials
+                    key: SERVC_MCP_TOKEN
+              - name: MODLIN_MCP_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-servc-mcp-credentials
+                    key: MODLIN_MCP_TOKEN
+              - name: POCKETGM_MCP_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: librechat-servc-mcp-credentials
+                    key: POCKETGM_MCP_TOKEN
               - name: MONGODB_PASSWORD
                 valueFrom:
                   secretKeyRef:
@@ -132,7 +147,7 @@ spec:
         ingress:
           enabled: false
         deploymentAnnotations:
-          secret.reloader.stakater.com/reload: "librechat-provider-credentials,librechat-arr-mcp-credentials,librechat-coder-mcp-credentials"
+          secret.reloader.stakater.com/reload: "librechat-provider-credentials,librechat-arr-mcp-credentials,librechat-coder-mcp-credentials,librechat-servc-mcp-credentials"
         livenessProbe:
           httpGet:
             path: /livez
@@ -230,22 +245,21 @@ spec:
                 url: "https://nonprod-mcp.modlin.ai/mcp"
                 requiresOAuth: false
                 headers:
-                  Authorization: 'Bearer {{ `{{SERVC_MCP_TOKEN}}` }}'
-                customUserVars:
-                  SERVC_MCP_TOKEN:
-                    title: ServC token
-                    description: Enter your ServC non-production platform token.
+                  Authorization: "Bearer ${SERVC_MCP_TOKEN}"
               modlin:
                 title: Modlin
                 type: streamable-http
                 url: "https://mcp.modlin.ai/mcp"
                 requiresOAuth: false
                 headers:
-                  Authorization: 'Bearer {{ `{{MODLIN_MCP_TOKEN}}` }}'
-                customUserVars:
-                  MODLIN_MCP_TOKEN:
-                    title: Modlin token
-                    description: Enter your Modlin platform token.
+                  Authorization: "Bearer ${MODLIN_MCP_TOKEN}"
+              pocketgm:
+                title: PocketGM
+                type: streamable-http
+                url: "https://mcp.pocketgm.ca/mcp"
+                requiresOAuth: false
+                headers:
+                  Authorization: "Bearer ${POCKETGM_MCP_TOKEN}"
               sure:
                 type: streamable-http
                 url: {{ printf "https://%s/mcp" $sureHost | quote }}
