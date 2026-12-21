@@ -96,6 +96,13 @@ cognee:
           mcpToken:
             path: vendor/affine-mcp
             property: servc
+        - name: pocketgm
+          workspaceid: 660a66a8-f856-416c-af1a-e935d40c18a7
+          dataset: pocketgm
+          nodeset: miro
+          mcpToken:
+            path: vendor/affine-mcp
+            property: pocketgm
         - name: islam
           workspaceid: 449bb1cc-1bad-48c6-98f4-6625681dbbef
           dataset: islam
