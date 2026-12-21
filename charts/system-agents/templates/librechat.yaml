@@ -70,7 +70,7 @@ spec:
               - name: IMAGE_GEN_OAI_BASEURL
                 value: "$(LITELLM_URL)"
               - name: IMAGE_GEN_OAI_MODEL
-                value: "flux2-klein-9b-4bit"
+                value: "flux2-4bit"
               - name: KEENABLE_API_KEY
                 valueFrom:
                   secretKeyRef:

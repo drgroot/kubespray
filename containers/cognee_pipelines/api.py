@@ -5,6 +5,7 @@ import requests
 
 
 COMPLETED = {"PipelineRunCompleted", "PipelineRunAlreadyCompleted"}
+DECISION_MODEL = "clef-flash"
 
 
 class Api:
@@ -35,7 +36,7 @@ class Api:
 
 def choose_topic(decisions, state, question, instructions, criteria):
     answer = decisions.json("POST", "systemone", timeout=90, json={
-        "model": "openjev-4b",
+        "model": DECISION_MODEL,
         "state": state,
         "questions": {question: {
             "type": "choice",
@@ -45,7 +46,7 @@ def choose_topic(decisions, state, question, instructions, criteria):
     })
     choice = answer["answers"][question]["choice"]
     if choice not in criteria:
-        raise ValueError(f"OpenJev returned an unknown {question} choice")
+        raise ValueError(f"{DECISION_MODEL} returned an unknown {question} choice")
     return choice
 
 

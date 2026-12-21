@@ -17,10 +17,6 @@ spec:
       remoteRef:
         key: vendor/llm
         property: mlx-serve-api-key
-    - secretKey: OMLX_API_KEY
-      remoteRef:
-        key: vendor/llm
-        property: api-key
     - secretKey: LITELLM_SALT_KEY
       remoteRef:
         key: vendor/llm
