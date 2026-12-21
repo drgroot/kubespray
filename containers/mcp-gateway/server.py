@@ -29,10 +29,15 @@ from kubernetes_tools import call_kubernetes_tool, kubernetes_tools
 logger = logging.getLogger(__name__)
 secrets = Path(os.environ.get("MCP_SECRET_DIR", "/var/run/mcp-secrets"))
 timeout = timedelta(seconds=50)
-default_flux_model = "flux2-klein-9b-4bit"
+default_flux_model = "flux2-4bit"
+# Direct MLXServe requests use the upstream IDs behind LiteLLM's aliases.
+flux_upstreams = {
+    "flux2-4bit": "flux2-klein-9b-4bit",
+    "flux2-8bit": "flux2-klein-9b-8bit",
+}
 lora_folders = {
-    "flux2-klein-9b-4bit": "flux",
-    "flux2-klein-9b-8bit": "flux",
+    **dict.fromkeys(flux_upstreams, "flux"),
+    "krea-turbo": "krea",
     "ltx2.5-4b": "ltx",
     "ltx2.5-6b": "ltx",
 }
@@ -118,7 +123,7 @@ DiscoveryName = Annotated[str, StringConstraints(
 
 class LoRAList(BaseModel, extra="forbid"):
     model: DiscoveryName = Field(
-        description="LoRA folder (flux, krea, or ltx) or a FLUX.2 Klein 9B or LTX 2.5 model ID."
+        description="LoRA folder (flux, krea, or ltx) or a FLUX.2 Klein 9B, Krea Turbo, or LTX 2.5 model ID."
     )
 
 
@@ -131,7 +136,7 @@ class ImageGeneration(BaseModel, extra="forbid"):
         description="Describe the image to generate."
     )
     title: str = Field(default="", description="Optional image title. Ignored during generation.")
-    model: Literal["gpt", "flux2-klein-9b-4bit", "flux2-klein-9b-8bit"] | None = Field(
+    model: Literal["gpt", "flux2-4bit", "flux2-8bit", "krea-turbo"] | None = Field(
         default=None,
         description=(
             f"Defaults to GPT via LiteLLM, or {default_flux_model} when using references, steps, seed or LoRAs."
@@ -183,7 +188,7 @@ workloads_tool = types.Tool(
 
 image_tool = types.Tool(
     name="generate_image",
-    description="Generate an image with GPT or FLUX.2 Klein 9B, or edit attached images with FLUX. Edits regenerate pixels and may change details.",
+    description="Generate an image with GPT, FLUX.2 Klein 9B, or Krea Turbo. Edit attached images with FLUX. Edits regenerate pixels and may change details.",
     inputSchema=ImageGeneration.model_json_schema(),
     annotations=types.ToolAnnotations(
         readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True
@@ -196,7 +201,7 @@ image_tools = [
     image_tool,
     types.Tool(
         name="list_loras",
-        description="List available LoRAs for a model. Use names from the flux folder in generate_image.lora_paths.",
+        description="List available LoRAs for a model. Use names from the matching flux or krea folder in generate_image.lora_paths.",
         inputSchema=LoRAList.model_json_schema(),
         annotations=read_only_annotations,
     ),
@@ -366,7 +371,7 @@ async def generate_image(arguments: dict | None) -> types.CallToolResult:
     payload = {"prompt": args.prompt}
     diffusion_options = options.keys() - {"size"}
     model = args.model or (default_flux_model if diffusion_options else "gpt")
-    if args.reference_images and model == "gpt":
+    if args.reference_images and model not in flux_upstreams:
         return tool_error("Reference images require a FLUX.2 Klein 9B model.")
     if model == "gpt" and diffusion_options:
         return tool_error("Steps, seed and LoRAs require a diffusion model.")
@@ -391,7 +396,7 @@ async def generate_image(arguments: dict | None) -> types.CallToolResult:
         base_url = os.environ.get("MLX_IMAGE_URL", "")
         credential = "mlx-serve-api-key"
         image_timeout = 3600
-        payload.update(options, model=model, response_format="b64_json")
+        payload.update(options, model=flux_upstreams.get(model, model), response_format="b64_json")
     else:
         provider = "LiteLLM"
         base_url = os.environ.get("LITELLM_IMAGE_URL", "")
