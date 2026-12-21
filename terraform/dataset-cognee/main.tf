@@ -30,7 +30,8 @@ resource "terracurl_request" "dataset" {
       condition = try(
         jsondecode(self.response).name == var.name &&
         can(regex(local.uuid_pattern, jsondecode(self.response).id)) &&
-        can(regex(local.uuid_pattern, jsondecode(self.response).owner_id)), false
+        can(regex(local.uuid_pattern, try(jsondecode(self.response).ownerId, jsondecode(self.response).owner_id))),
+        false
       )
       error_message = "Cognee must return the requested dataset name and valid dataset and owner IDs."
     }
@@ -46,6 +47,6 @@ resource "vault_generic_secret" "dataset" {
   data_json = jsonencode({
     name  = local.dataset.name
     id    = local.dataset.id
-    owner = local.dataset.owner_id
+    owner = try(local.dataset.ownerId, local.dataset.owner_id)
   })
 }
