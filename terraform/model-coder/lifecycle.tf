@@ -2,6 +2,7 @@
 resource "restful_resource" "chat_lifecycle" {
   for_each = {
     workspace-ttl        = { field = "workspace_ttl_ms", value = 60 * 60 * 1000, default = 0 }
+    auto-archive-days    = { field = "auto_archive_days", value = 3, default = 0 }
     retention-days       = { field = "retention_days", value = 1, default = 30 }
     debug-retention-days = { field = "debug_retention_days", value = 5, default = 30 }
   }
