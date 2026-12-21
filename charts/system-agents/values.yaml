@@ -22,8 +22,8 @@ librechat:
     - flux2-8bit
     - krea-turbo
   chatModels:
-    - gpt-6-luna
     - codex-gpt-6-luna
+    - gpt-6-luna
   titleModel: codex-gpt-6-luna
   tokenRates:
     # Keep LibreChat's Luna rates when overriding its context window.
