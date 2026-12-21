@@ -12,7 +12,7 @@ versions:
   argoupdater: "0.18"
   externalsecrets: 3.0.0
   nfsprovisioner: 4.0.18
-  keda: 2.21.1
+  keda: 2.21.2
   certmanager: v1.22.0
   externaldns: 1.21.1
   prometheus: 77.14.0
