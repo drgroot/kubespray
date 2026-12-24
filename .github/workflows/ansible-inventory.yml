@@ -56,7 +56,7 @@ jobs:
       # Repository settings must allow GitHub Actions to create pull requests.
       # GitHub may require approval before CI runs on a GITHUB_TOKEN-created PR.
       - name: Open or update Ansible revision pull request
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ github.token }}
           base: main
