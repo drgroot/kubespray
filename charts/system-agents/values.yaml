@@ -350,3 +350,9 @@ litellm:
       - name: ltx2.5-4b
         upstream: ltx2.5-4b
         mode: video_generation
+      - name: qwen3-tts-voice
+        upstream: qwen3-tts-voice
+        mode: audio_speech
+      - name: qwen3-tts-custom
+        upstream: qwen3-tts-custom
+        mode: audio_speech
