@@ -7,6 +7,19 @@ storage:
   fast: thorin-fast
   nobackup: thorin-nobackup
 
+playwright:
+  enabled: true
+  image: mcr.microsoft.com/playwright/mcp:v0.0.88
+  port: 8931
+  publicResolvers: [1.1.1.1, 8.8.8.8]
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+
 librechat:
   chartVersion: "3.2.4"
   postgres:

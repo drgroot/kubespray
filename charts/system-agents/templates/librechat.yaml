@@ -208,11 +208,22 @@ spec:
             mcpSettings:
               allowedAddresses:
                 - "cognee-mcp.{{ .Release.Namespace }}.svc.cluster.local:8000"
+                {{- if .Values.playwright.enabled }}
+                - "playwright-mcp.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.playwright.port }}"
+                {{- end }}
                 - "127.0.0.1:8081"
                 - {{ printf "%s:443" $sureHost | quote }}
                 - "arr-mcp.media.svc.cluster.local:6060"
                 - {{ printf "%s:443" $coderHost | quote }}
             mcpServers:
+              {{- if .Values.playwright.enabled }}
+              browser:
+                title: Browser
+                type: streamable-http
+                url: "http://playwright-mcp.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.playwright.port }}/mcp"
+                timeout: 120000
+                requiresOAuth: false
+              {{- end }}
               memory:
                 title: Memory
                 type: streamable-http
@@ -278,7 +289,7 @@ spec:
                   {{- if eq $index 0 }}
                   default: true
                   {{- end }}
-                  mcpServers: [memory]
+                  mcpServers: [memory{{ if $.Values.playwright.enabled }}, browser{{ end }}]
                   preset:
                     endpoint: LiteLLM
                     model: {{ $model | quote }}
