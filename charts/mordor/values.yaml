@@ -13,7 +13,7 @@ domains:
 mcpGateway:
   image:
     name: docker.io/yusufali/mcp-gateway
-    tag: latest
+    tag: latest@sha256:9704ea6cb4fa4cbbc4efe4d4a2fc316d4b4ee34b50063ecbe6e0c936c01868d1
     mirror: dockerhub.yusufali.ca
   env:
     GITEA_URL: http://gitea-http.kube-platform.svc.cluster.local:3000
