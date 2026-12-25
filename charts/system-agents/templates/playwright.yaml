@@ -1,0 +1,119 @@
+{{- if .Values.playwright.enabled }}
+{{- $browser := .Values.playwright }}
+{{- if not $browser.publicResolvers }}{{ fail "playwright.publicResolvers requires at least one IPv4 resolver" }}{{ end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: playwright-mcp
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: playwright-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: playwright-mcp
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      dnsPolicy: None
+      dnsConfig:
+        nameservers: {{ $browser.publicResolvers | toJson }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: playwright
+          image: {{ $browser.image | quote }}
+          # The image entrypoint starts headless Chromium under tini.
+          args:
+            - --isolated
+            - --no-webmcp
+            - --host
+            - "0.0.0.0"
+            - --port
+            - {{ $browser.port | quote }}
+            - --allowed-hosts
+            - "playwright-mcp.{{ .Release.Namespace }}.svc.cluster.local:{{ $browser.port }}"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: {{ $browser.port }}
+          readinessProbe:
+            tcpSocket:
+              port: http
+          resources:
+            {{- toYaml $browser.resources | nindent 12 }}
+          volumeMounts:
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: playwright-mcp
+spec:
+  selector:
+    app.kubernetes.io/name: playwright-mcp
+  ports:
+    - name: http
+      port: {{ $browser.port }}
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: playwright-mcp
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: playwright-mcp
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: librechat
+              app.kubernetes.io/instance: librechat
+      ports:
+        - port: {{ $browser.port }}
+  egress:
+    - to:
+        {{- range $browser.publicResolvers }}
+        - ipBlock:
+            cidr: {{ . }}/32
+        {{- end }}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.0.0.0/24
+              - 192.168.0.0/16
+              - 198.18.0.0/15
+              - 224.0.0.0/3
+      ports:
+        - {protocol: TCP, port: 80}
+        - {protocol: TCP, port: 443}
+{{- end }}

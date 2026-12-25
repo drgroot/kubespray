@@ -8,7 +8,6 @@
     "custom.regex",
     "terraform"
   ],
-  "dependencyDashboard": true,
   "automerge": false,
   "prConcurrentLimit": 10,
   "customManagers": [
@@ -474,6 +473,16 @@
       ],
       "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/",
       "groupName": "Cognee API and UI"
+    },
+    {
+      "description": "Track stable multi-architecture Playwright MCP images",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "mcr.microsoft.com/playwright/mcp"
+      ],
+      "allowedVersions": "/^v\\d+\\.\\d+\\.\\d+$/"
     },
     {
       "description": "Track stable versioned LiteLLM images",
