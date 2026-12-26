@@ -1,0 +1,65 @@
+{{- if .Values.modelSync.enabled }}
+{{- $config := .Values.modelSync }}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: model-sync
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: model-sync
+  data:
+    - secretKey: rclone.conf
+      remoteRef:
+        key: {{ $config.secretPath | quote }}
+        property: rclone
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: model-sync
+spec:
+  schedule: {{ $config.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 1
+  successfulJobsHistoryLimit: 0
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          automountServiceAccountToken: false
+          imagePullSecrets:
+            - name: cluster-docker-secrets
+          restartPolicy: Never
+          containers:
+            - name: rclone
+              image: {{ $config.image | quote }}
+              args:
+                - sync
+                - /models
+                - "s3:"
+                - --config=/config/rclone/rclone.conf
+                - --delete-after
+                - --stats=1m
+              volumeMounts:
+                - name: models
+                  mountPath: /models
+                  readOnly: true
+                - name: rclone-config
+                  mountPath: /config/rclone
+                  readOnly: true
+          volumes:
+            - name: models
+              nfs:
+                server: {{ $config.nfs.server | quote }}
+                path: {{ $config.nfs.path | quote }}
+                readOnly: true
+            - name: rclone-config
+              secret:
+                secretName: model-sync
+{{- end }}
