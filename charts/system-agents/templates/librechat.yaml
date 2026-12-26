@@ -289,7 +289,7 @@ spec:
                   {{- if eq $index 0 }}
                   default: true
                   {{- end }}
-                  mcpServers: [memory{{ if $.Values.playwright.enabled }}, browser{{ end }}]
+                  mcpServers: [memory]
                   preset:
                     endpoint: LiteLLM
                     model: {{ $model | quote }}
