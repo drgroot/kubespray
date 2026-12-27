@@ -19,7 +19,7 @@ versions:
   reloader: 2.2.21
   # The existing OpenBao resources still use openbao.org/v1alpha1.
   openbaoOperator: 0.6.3
-  openbao: "2.7.3"
+  openbao: "2.7.4"
 
 nvidia:
   enabled: true
