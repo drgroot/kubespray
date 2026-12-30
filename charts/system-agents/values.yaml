@@ -21,7 +21,7 @@ playwright:
       memory: 2Gi
 
 librechat:
-  chartVersion: "3.2.4"
+  chartVersion: "3.2.7"
   postgres:
     database: librechat-vectordb
     secretName: librechat-cnpg-secrets
