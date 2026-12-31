@@ -454,7 +454,7 @@ spec:
     redirectURL: {{ printf "https://%s/oauth2/callback" $host | quote }}
     refreshToken: false
 ---
-# Only GET /health bypasses OIDC. The protected route retains the /health prefix.
+# Keep other health requests on the OIDC-protected route.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -476,11 +476,11 @@ spec:
         - name: cognee
           port: 8000
 ---
-# Cognee authenticates API-key requests to this endpoint directly.
+# The header selects the route. Cognee validates the key and enforces access.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: cognee-remember-api
+  name: cognee-key-api
 spec:
   parentRefs:
     - name: gateway
@@ -489,15 +489,53 @@ spec:
   hostnames:
     - {{ $host | quote }}
   rules:
+    # Normalize both forms before forwarding so clients don't need to follow redirects.
+    {{- $endpoints := dict
+      "datasets" (list "GET")
+      "recall" (list "GET" "POST")
+      "remember" (list "POST")
+      "remember/entry" (list "POST")
+      "improve" (list "POST")
+      "agents/register" (list "POST")
+      "agents/unregister" (list "POST")
+    }}
+    {{- range $endpoint, $methods := $endpoints }}
     - matches:
-        - method: POST
+        {{- range $method := $methods }}
+        {{- range $suffix := list "" "/" }}
+        - method: {{ $method }}
           path:
             type: Exact
-            value: /api/v1/remember
+            value: /api/v1/{{ $endpoint }}{{ $suffix }}
           headers:
             - name: X-Api-Key
               type: RegularExpression
               value: '.+'
+        {{- end }}
+        {{- end }}
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /api/v1/{{ $endpoint }}
+      timeouts:
+        request: 300s
+      backendRefs:
+        - name: cognee
+          port: 8000
+    {{- end }}
+    - matches:
+        {{- range $method := list "GET" "DELETE" }}
+        - method: {{ $method }}
+          path:
+            type: RegularExpression
+            value: '^/api/v1/sessions/[^/]+/?$'
+          headers:
+            - name: X-Api-Key
+              type: RegularExpression
+              value: '.+'
+        {{- end }}
       timeouts:
         request: 300s
       backendRefs:
