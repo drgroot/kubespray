@@ -98,7 +98,7 @@ RUN mkdir -p $NVM_DIR && \
     echo '[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"' >> /etc/profile.d/nvm.sh && \
     [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh" && \
     nvm install --lts && \
-    npm install -g @openai/codex opencode-ai
+    npm install -g @openai/codex @opencode/cli
 
 # setup main bashrc
 RUN printf '%s\n' \
